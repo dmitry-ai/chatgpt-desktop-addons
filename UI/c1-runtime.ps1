@@ -53,7 +53,33 @@ try {
 	# "Split project into code and meta (_) repositories, relocate tool KBs to _/KB/tools, and flatten code/<tool> hierarchy":
 	# https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/15
 	$packageSource = Join-Path (Split-Path $PSScriptRoot -Parent) 'Multi-Account\CodexPackage.cs'
-	Add-Type -Path @($packageSource, (Join-Path $PSScriptRoot 'C1Runtime.cs')) -ReferencedAssemblies @('System.Xml.dll', 'System.Xml.Linq.dll', 'System.Management.dll')
+	# 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+	$referencedAssemblies = if ('Core' -eq $PSVersionTable.PSEdition) {
+		@(
+			'Microsoft.Win32.Primitives',
+			'Microsoft.Win32.Registry',
+			'System.Collections',
+			'System.ComponentModel.Primitives',
+			'System.ComponentModel.TypeConverter',
+			'System.Console',
+			'System.Diagnostics.Process',
+			'System.Linq',
+			'System.Management',
+			'System.Memory',
+			'System.Runtime',
+			'System.Runtime.Extensions',
+			'System.Runtime.InteropServices',
+			'System.Text.RegularExpressions',
+			'System.Threading.Thread',
+			'System.Xml',
+			'System.Xml.Linq',
+			'System.Xml.ReaderWriter',
+			'System.Xml.XDocument'
+		)
+	} else {
+		@('System.Xml.dll', 'System.Xml.Linq.dll', 'System.Management.dll')
+	}
+	Add-Type -Path @($packageSource, (Join-Path $PSScriptRoot 'C1Runtime.cs')) -ReferencedAssemblies $referencedAssemblies
 	if ($Launch) {
 		$existing = [C1Runtime]::Probe()
 		if ($null -eq $existing) {

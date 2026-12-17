@@ -2,12 +2,17 @@
 // "Add C1 post-update UI recovery, DWM freeze resilience, and idempotent external project registration with auto-trust policy":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/9
 import fs from 'node:fs/promises';
-import {createReadStream} from 'node:fs';
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+import {createReadStream, existsSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {StringDecoder} from 'node:string_decoder';
 export class TurnLog {
+	/**
+	 * @used-by {@link SessionActivity#read}
+	 * @used-by {@link import('./recovery.test.mjs')}
+	 */
 	constructor(since) {
 		this.since = since;
 		this.offset = 0;
@@ -16,6 +21,41 @@ export class TurnLog {
 		this.active = new Set();
 		this.error = null;
 	}
+	/**
+	 * @used-by {@link SessionActivity#files}
+	 * @used-by {@link SessionActivity#read}
+	 * @used-by {@link UpdateIntentLog#read}
+	 * @used-by {@link import('../Folders/context-menu.test.mjs')}
+	 * @used-by {@link import('../Folders/context-menu.test.mjs')} (fixture)
+	 * @used-by {@link import('../Folders/project-creation.test.mjs')} (fixture)
+	 * @used-by {@link import('../Folders/renderer.js')} (installCodexFolders)
+	 * @used-by {@link import('../Folders/store.mjs').applyOperation}
+	 * @used-by {@link import('../Folders/store.test.mjs')}
+	 * @used-by {@link import('../Shared-Projects/backup.mjs').backupProfiles}
+	 * @used-by {@link import('../Shared-Projects/catalog.mjs').ensureProject}
+	 * @used-by {@link import('../Shared-Projects/catalog.mjs').migrateSeeds}
+	 * @used-by {@link import('../Shared-Projects/catalog.mjs').observeProjects}
+	 * @used-by {@link import('../Shared-Projects/catalog.mjs').planOperation}
+	 * @used-by {@link import('../Shared-Projects/catalog.mjs').projectState}
+	 * @used-by {@link import('../Shared-Projects/catalog.mjs')} (conflict)
+	 * @used-by {@link import('../Shared-Projects/cleanup.mjs').cleanupProject}
+	 * @used-by {@link import('../Shared-Projects/cleanup.mjs').pruneProject}
+	 * @used-by {@link import('../Shared-Projects/cleanup.test.mjs')}
+	 * @used-by {@link import('../Shared-Projects/cleanup.test.mjs')} (fixture)
+	 * @used-by {@link import('../Shared-Projects/desktop.mjs').findMessageBusImport}
+	 * @used-by {@link import('../Shared-Projects/desktop.mjs').findProjectHostImport}
+	 * @used-by {@link import('../Shared-Projects/desktop.mjs').findProjectServiceExport}
+	 * @used-by {@link import('../Shared-Projects/desktop.mjs')} (connectDesktop)
+	 * @used-by {@link import('../Shared-Projects/sync.mjs').ProjectSynchronizer#collect}
+	 * @used-by {@link import('../Shared-Projects/sync.test.mjs')}
+	 * @used-by {@link import('../Shared-Projects/trust.mjs').resolveUpworkRuntime}
+	 * @used-by {@link import('../Shared-Projects/trust.test.mjs')} (connection)
+	 * @used-by {@link import('../Shared-Projects/verify.mjs')}
+	 * @used-by {@link import('./daemon.mjs')}
+	 * @used-by {@link import('./recovery.test.mjs')}
+	 * @used-by {@link import('./recovery.test.mjs')} (fixture)
+	 * @used-by {@link import('./recovery.test.mjs')} (updateFixture)
+	 */
 	push(chunk) {
 		this.offset += chunk.length;
 		this.carry += this.decoder.write(chunk);
@@ -55,11 +95,17 @@ export class TurnLog {
 	}
 }
 export class SessionActivity {
+	/**
+	 * @used-by {@link createC1Recovery}
+	 */
 	constructor(home) {
 		this.root = path.join(home, 'sessions');
 		this.logs = new Map();
 		this.since = null;
 	}
+	/**
+	 * @used-by {@link SessionActivity#read}
+	 */
 	async files(directory = this.root) {
 		const r = [];
 		for (const entry of await fs.readdir(directory, {withFileTypes: true})) {
@@ -73,6 +119,9 @@ export class SessionActivity {
 		}
 		return r;
 	}
+	/**
+	 * @used-by {@link createC1Recovery}
+	 */
 	async read(startedAt, now) {
 		const since = Date.parse(startedAt);
 		if (!Number.isFinite(since)) {
@@ -111,6 +160,11 @@ export class SessionActivity {
 	}
 }
 export class C1Recovery {
+	/**
+	 * @used-by {@link createC1Recovery}
+	 * @used-by {@link import('./recovery.test.mjs')}
+	 * @used-by {@link import('./recovery.test.mjs')} (fixture)
+	 */
 	constructor({probe, recover, closeHidden, activity, log = async () => {}, allowAutomaticRestart = false}) {
 		Object.assign(this, {probe, recover, closeHidden, activity, log, allowAutomaticRestart});
 		this.status = {state: 'initializing'};
@@ -118,11 +172,18 @@ export class C1Recovery {
 		this.blocked = false;
 		this.seenVisible = new Set();
 	}
+	/**
+	 * @used-by {@link import('./daemon.mjs')} (scan)
+	 * @used-by {@link import('./recovery.test.mjs')}
+	 */
 	connected() {
 		this.blocked = false;
 		this.status = {state: 'connected'};
 		this.nextProbe = 0;
 	}
+	/**
+	 * @used-by {@link import('./recovery.test.mjs')}
+	 */
 	async tick(now = Date.now()) {
 		if (!this.stopped && !this.blocked && now >= this.nextProbe) {
 			this.nextProbe = now + 2000;
@@ -183,11 +244,19 @@ export class C1Recovery {
 	}
 }
 export class UpdateIntentLog {
+	/**
+	 * @used-by {@link createC1Recovery}
+	 * @used-by {@link import('./recovery.test.mjs')}
+	 */
 	constructor(root) {
 		this.root = root;
 		this.seen = new Map();
 		this.intent = null;
 	}
+	/**
+	 * @used-by {@link createC1Recovery}
+	 * @used-by {@link import('./recovery.test.mjs')}
+	 */
 	async read(process, now = Date.now()) {
 		for (const time of [now, now - 86400000]) {
 			const date = new Date(time).toISOString().slice(0, 10).split('-');
@@ -238,12 +307,19 @@ export class UpdateIntentLog {
 // "Register staged MSIX updates in c1-runtime.ps1 and activate C1 on WinSta0\Default via IApplicationActivationManager":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/10
 export class UpdateRecovery {
+	/**
+	 * @used-by {@link createC1Recovery}
+	 * @used-by {@link import('./recovery.test.mjs')} (updateFixture)
+	 */
 	constructor({probe, prepare, launch, recover, activity, intent, log = async () => {}}) {
 		Object.assign(this, {probe, prepare, launch, recover, activity, intent, log});
 		this.status = {state: 'watching'};
 		this.nextProbe = 0;
 		this.handled = new Set();
 	}
+	/**
+	 * @used-by {@link import('./recovery.test.mjs')}
+	 */
 	async tick(now = Date.now(), uiReady = false) {
 		if (!this.stopped && now >= this.nextProbe) {
 			this.nextProbe = now + 2000;
@@ -378,20 +454,50 @@ export class UpdateRecovery {
 			}
 		}
 	}
+	/**
+	 * @used-by {@link import('./daemon.mjs')} (scan)
+	 */
 	get handling() {
 		return !!this.pending && !this.failed;
 	}
 }
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+/**
+ * @used-by {@link NativeRuntime#send}
+ * @used-by {@link import('./recovery.mjs')}
+ * @used-by {@link import('./recovery.test.mjs')}
+ */
+export const resolvePwsh = (fileSystem = {existsSync}, env = process.env) => {
+	const primary = path.join(env?.ProgramFiles ?? 'C:\\Program Files', 'PowerShell', '7', 'pwsh.exe');
+	let r = 'pwsh.exe';
+	if (fileSystem.existsSync(primary)) {
+		r = primary;
+	}
+	else if (env?.LOCALAPPDATA) {
+		const alias = path.join(env.LOCALAPPDATA, 'Microsoft', 'WindowsApps', 'pwsh.exe');
+		if (fileSystem.existsSync(alias)) {
+			r = alias;
+		}
+	}
+	return r;
+};
 class NativeRuntime {
+	/**
+	 * @used-by {@link createC1Recovery}
+	 */
 	call(request) {
 		const run = () => this.send(request);
 		const r = (this.queue ?? Promise.resolve()).then(run, run);
 		this.queue = r.catch(() => {});
 		return r;
 	}
+	/**
+	 * @used-by {@link NativeRuntime#call}
+	 * @used-by {@link import('./cdp.mjs').CDP#call}
+	 */
 	send(request) {
 		if (!this.child) {
-			const executable = path.join(process.env.WINDIR ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
+			const executable = resolvePwsh();
 			this.child = spawn(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', fileURLToPath(new URL('./c1-runtime.ps1', import.meta.url))], {windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']});
 			this.buffer = '';
 			this.stderr = '';
@@ -428,6 +534,9 @@ class NativeRuntime {
 			this.child.stdin.write(JSON.stringify(request) + '\n');
 		});
 	}
+	/**
+	 * @used-by {@link NativeRuntime#send}
+	 */
 	finish(error, result) {
 		const pending = this.pending;
 		if (pending) {
@@ -436,10 +545,16 @@ class NativeRuntime {
 			error ? pending.reject(error) : pending.resolve(result);
 		}
 	}
+	/**
+	 * @used-by {@link createC1Recovery}
+	 */
 	close() {
 		this.child?.stdin.end();
 	}
 }
+/**
+ * @used-by {@link import('./daemon.mjs')}
+ */
 export function createC1Recovery(home, log) {
 	let r = null;
 	if ('win32' === process.platform) {

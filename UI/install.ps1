@@ -54,7 +54,8 @@ foreach ($name in @('launch_chatgpt.vbs', 'launch_chatgpt2.vbs')) {
 		}
 		$text = $text.Insert($match.Index + $match.Length, "`r`n" + $vbsHook)
 		if ('launch_chatgpt.vbs' -eq $name) {
-			$c1Launch = "CodexPowerShell = WshShell.ExpandEnvironmentStrings(""%WINDIR%"") & ""\System32\WindowsPowerShell\v1.0\powershell.exe""`r`nWshShell.Run """""""" & CodexPowerShell & """""" -NoLogo -NoProfile -NonInteractive -File """""" & CodexUIToolsDir & ""\UI\c1-runtime.ps1"""" -Launch"", 0, False"
+			# 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+			$c1Launch = "CodexPowerShell = WshShell.ExpandEnvironmentStrings(""%ProgramFiles%"") & ""\PowerShell\7\pwsh.exe""`r`nIf Not CodexUIFSO.FileExists(CodexPowerShell) Then CodexPowerShell = WshShell.ExpandEnvironmentStrings(""%LOCALAPPDATA%"") & ""\Microsoft\WindowsApps\pwsh.exe""`r`nIf Not CodexUIFSO.FileExists(CodexPowerShell) Then CodexPowerShell = ""pwsh.exe""`r`nWshShell.Run """""""" & CodexPowerShell & """""" -NoLogo -NoProfile -NonInteractive -File """""" & CodexUIToolsDir & ""\UI\c1-runtime.ps1"""" -Launch"", 0, False"
 			$text = [regex]::Replace($text, '(?m)^WshShell\.Run "cmd\.exe /c start .*$', $c1Launch)
 		}
 		[IO.File]::WriteAllText($file, $text, [Text.UTF8Encoding]::new($false))

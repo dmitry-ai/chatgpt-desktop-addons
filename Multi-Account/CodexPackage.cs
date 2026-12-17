@@ -22,6 +22,19 @@ public sealed class CodexPackage {
 	public string ApplicationId;
 	public string Executable;
 	public string AppUserModelId { get { return Family + "!" + ApplicationId; } }
+	// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+	public static string ResolvePwsh() {
+		string primary = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"PowerShell\7\pwsh.exe");
+		string r;
+		if (File.Exists(primary)) {
+			r = primary;
+		}
+		else {
+			string alias = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\pwsh.exe");
+			r = File.Exists(alias) ? alias : "pwsh.exe";
+		}
+		return r;
+	}
 	[StructLayout(LayoutKind.Sequential)]
 	private struct PROCESS_BASIC_INFORMATION {
 		public IntPtr Reserved1;
@@ -633,13 +646,12 @@ public sealed class CodexPackage {
 			else {
 				string manifest = Path.Combine(package.Root, "AppxManifest.xml");
 				if (File.Exists(manifest)) {
-					string ps = Path.Combine(
-						Environment.GetFolderPath(Environment.SpecialFolder.System),
-						@"WindowsPowerShell\v1.0\powershell.exe"
-					);
+					// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+					string ps = ResolvePwsh();
 					string escaped = manifest.Replace("'", "''");
 					string cmd = "$ErrorActionPreference = 'Stop'; "
 						+ "$ProgressPreference = 'SilentlyContinue'; "
+						+ "Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue; "
 						+ "Add-AppxPackage -Register '" + escaped + "' -DisableDevelopmentMode -ForceApplicationShutdown -ForceUpdateFromAnyVersion";
 					string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(cmd));
 					bool aborted = false;

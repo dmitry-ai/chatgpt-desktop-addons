@@ -11,5 +11,8 @@ WshShell.Run """wscript.exe"" """ & CodexUIToolsDir & "\UI\ensure-ui.vbs""", 0, 
 ' 2026-10-17 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 ' "Register staged MSIX updates in c1-runtime.ps1 and activate C1 on WinSta0\Default via IApplicationActivationManager":
 ' https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/10
-CodexPowerShell = WshShell.ExpandEnvironmentStrings("%WINDIR%") & "\System32\WindowsPowerShell\v1.0\powershell.exe"
+' 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+CodexPowerShell = WshShell.ExpandEnvironmentStrings("%ProgramFiles%") & "\PowerShell\7\pwsh.exe"
+If Not CodexUIFSO.FileExists(CodexPowerShell) Then CodexPowerShell = WshShell.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\Microsoft\WindowsApps\pwsh.exe"
+If Not CodexUIFSO.FileExists(CodexPowerShell) Then CodexPowerShell = "pwsh.exe"
 WshShell.Run """" & CodexPowerShell & """ -NoLogo -NoProfile -NonInteractive -File """ & CodexUIToolsDir & "\UI\c1-runtime.ps1"" -Launch", 0, False

@@ -6,10 +6,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {TurnLog, C1Recovery, UpdateRecovery, UpdateIntentLog} from './recovery.mjs';
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {TurnLog, C1Recovery, UpdateRecovery, UpdateIntentLog, resolvePwsh} from './recovery.mjs';
 const since = Date.parse('2026-10-16T17:00:00Z');
+/**
+ * @used-by {@link import('./recovery.test.mjs')}
+ */
 const row = (type, id, time = since + 1000) => JSON.stringify({timestamp: new Date(time).toISOString(), type: 'event_msg', payload: {type, turn_id: id}}) + '\n';
 const processInfo = {Pid: 123, StartTicks: '456', StartedAt: new Date(since).toISOString(), HasDebugPort: false, RestartRegistered: true};
+/**
+ * @used-by {@link import('./recovery.test.mjs')}
+ */
 function fixture({process = processInfo, active = 0, quiet = true} = {}) {
 	const calls = [];
 	const recovery = new C1Recovery({
@@ -161,6 +171,9 @@ test('closing C1 window to tray closes the hidden background process', async () 
 });
 const oldPackage = 'OpenAI.Codex_1.0.0.0_x64__2p2nqsd0c76g0';
 const newPackage = 'OpenAI.Codex_2.0.0.0_x64__2p2nqsd0c76g0';
+/**
+ * @used-by {@link import('./recovery.test.mjs')}
+ */
 function updateFixture() {
 	const origin = {...processInfo, Package: oldPackage, HasDebugPort: true};
 	const calls = [];
@@ -375,4 +388,25 @@ test('update intent accepts only a complete native marker for the observed proce
 		}
 		await fs.rm(resolved, {recursive: true, force: true});
 	}
+});
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+test('resolvePwsh prefers Program Files PowerShell 7 and repo has zero legacy powershell.exe references', () => {
+	const found = resolvePwsh({existsSync: candidate => candidate.replace(/\\/g, '/').endsWith('/PowerShell/7/pwsh.exe')});
+	assert.match(found.replace(/\\/g, '/'), /\/PowerShell\/7\/pwsh\.exe$/);
+	assert.equal(resolvePwsh({existsSync: () => false}), 'pwsh.exe');
+	assert.match(resolvePwsh({existsSync: candidate => candidate.replace(/\\/g, '/').endsWith('/WindowsApps/pwsh.exe')}, {LOCALAPPDATA: 'D:\\Local', ProgramFiles: ''}).replace(/\\/g, '/'), /\/WindowsApps\/pwsh\.exe$/);
+	const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+	const files = execFileSync('git', ['-C', repoRoot, '--no-optional-locks', 'ls-files'], {encoding: 'utf8'}).trim().split(/\r?\n/).filter(Boolean);
+	const forbidden = /WindowsPowerShell[\\/]v1\.0|powershell\.exe/i;
+	const hits = [];
+	for (const rel of files) {
+		if ('UI/recovery.test.mjs' === rel || rel.endsWith('.ico') || rel.endsWith('.exe')) {
+			continue;
+		}
+		const code = readFileSync(path.join(repoRoot, rel), 'utf8').split(/\r?\n/).filter(line => !/^\s*(?:\/\/|#|')/.test(line)).join('\n');
+		if (forbidden.test(code)) {
+			hits.push(rel);
+		}
+	}
+	assert.deepEqual(hits, []);
 });

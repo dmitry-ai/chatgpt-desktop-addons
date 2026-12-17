@@ -612,7 +612,8 @@ public static class C1Runtime {
 		return r;
 	}
 	private static int ActivateOnDefaultDesktop(string appId) {
-		string ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
+		// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+		string ps = CodexPackage.ResolvePwsh();
 		string script = "Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;" +
 			"[ComImport,Guid(\"45BA127D-10A8-46EA-8AB7-56EA9078943C\")]class M{}" +
 			"[ComImport,Guid(\"2E941141-7F97-4756-BA1D-9DECDE894A3D\"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]" +
@@ -624,7 +625,8 @@ public static class C1Runtime {
 		var startup = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)), desktop = @"WinSta0\Default", flags = 1, show = 0 };
 		var command = new StringBuilder("\"" + ps + "\" -NoLogo -NoProfile -NonInteractive -EncodedCommand " + encoded);
 		ProcessStartup info;
-		if (!CreateProcess(ps, command, IntPtr.Zero, IntPtr.Zero, false, 0x08000000, IntPtr.Zero, null, ref startup, out info)) {
+		// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
+		if (!CreateProcess(Path.IsPathRooted(ps) ? ps : null, command, IntPtr.Zero, IntPtr.Zero, false, 0x08000000, IntPtr.Zero, null, ref startup, out info)) {
 			throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot switch C1 activation to the interactive desktop.");
 		}
 		try {
