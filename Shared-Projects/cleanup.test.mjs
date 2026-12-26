@@ -12,6 +12,10 @@ import os from 'node:os';
 import vm from 'node:vm';
 import {migrateSeeds, validateCatalog, planOperation, fields, observeProjects, projectState} from './catalog.mjs';
 import {cleanupProject, pruneProject, checkConversations, checkHistories, checkAge, initializationState} from './cleanup.mjs';
+/**
+ * @used-by {@link import('./cleanup.test.mjs')}
+ * @used-by {@link legacyFixture}
+ */
 async function fixture(t) {
 	const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'upwork-cleanup-'));
 	t.after(async () => {
@@ -299,6 +303,9 @@ test('helper itself enforces strictly more than 72 hours and preserves recent le
 	await assert.rejects(cleanupProject(f.sync, f.spec, {check: async () => {}}), /72 hours/);
 	assert.deepEqual(f.removed, []);
 });
+/**
+ * @used-by {@link import('./cleanup.test.mjs')}
+ */
 async function legacyFixture(t) {
 	const f = await fixture(t);
 	const primary = path.join(f.dir, 'shared', '.agents');

@@ -21,6 +21,10 @@ import {TrustPolicy} from './trust.mjs';
 import {cleanupProject} from './cleanup.mjs';
 const allowedEvents = new Set(['createLocal', 'editLocal', 'renameLocal', 'upsertLocal', 'removeLocal', 'setProjectOrder']);
 export class ProjectSynchronizer {
+	/**
+	 * @used-by {@link import('../UI/daemon.mjs')}
+	 * @used-by {@link import('./sync.test.mjs')}
+	 */
 	constructor({store, profiles, getClients, notify, log, trustPolicy = new TrustPolicy()}) {
 		Object.assign(this, {store, profiles, getClients, notify, log, trustPolicy});
 		this.runners = new Map();
@@ -31,6 +35,10 @@ export class ProjectSynchronizer {
 			this.health.set(p.id, {state: 'offline'});
 		}
 	}
+	/**
+	 * @used-by {@link ProjectSynchronizer#run}
+	 * @used-by {@link import('./sync.test.mjs')}
+	 */
 	async attach(client) {
 		if (!this.stopping && !client.sharedConnecting && !client.sharedReady && !client.cdp.closed && !(client.sharedRetryAt > Date.now())) {
 			client.sharedConnecting = true;
@@ -58,15 +66,28 @@ export class ProjectSynchronizer {
 			}
 		}
 	}
+	/**
+	 * @used-by {@link ProjectSynchronizer#projection}
+	 * @used-by {@link ProjectSynchronizer#registration}
+	 * @used-by {@link import('../UI/daemon.mjs')}
+	 */
 	status() {
 		return Object.fromEntries(this.profiles.map(p => [p.id, {...this.health.get(p.id), pending: pendingCount(this.store.state, p.id)}]));
 	}
+	/**
+	 * @used-by {@link ProjectSynchronizer#operation}
+	 * @used-by {@link import('../UI/daemon.mjs')} (state)
+	 */
 	projection(profile) {
 		return projectState(this.store.state, 'string' === typeof profile ? profile : profile.id, {accounts: this.status()});
 	}
 	// 2026-10-17 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 	// "Add C1 post-update UI recovery, DWM freeze resilience, and idempotent external project registration with auto-trust policy":
 	// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/9
+	/**
+	 * @used-by {@link import('../UI/daemon.mjs')}
+	 * @used-by {@link import('./sync.test.mjs')}
+	 */
 	async ensureProject(profileId, spec) {
 		await this.trustPolicy.prepare(spec);
 		const availableProfiles = this.getClients().filter(c => c.installed && c.sharedReady && !c.cdp.closed).map(c => c.profile.id);
@@ -91,12 +112,22 @@ export class ProjectSynchronizer {
 		}
 		return this.registration(result.shared_id, profileId);
 	}
+	/**
+	 * @used-by {@link ProjectSynchronizer#ensureProject}
+	 * @used-by {@link import('../UI/daemon.mjs')}
+	 */
 	registration(id, profileId) {
 		return {...registrationReceipt(this.store.state, id, profileId), accounts: this.status()};
 	}
+	/**
+	 * @used-by {@link import('../UI/daemon.mjs')}
+	 */
 	cleanupProject(spec) {
 		return cleanupProject(this, spec);
 	}
+	/**
+	 * @used-by {@link import('../UI/daemon.mjs')} (operate)
+	 */
 	async operation(profile, operation) {
 		if ('assign-created-project' === operation.type) {
 			const client = this.getClients().find(c => c.profile.id === profile.id && c.sharedReady && !c.cdp.closed);
@@ -127,10 +158,20 @@ export class ProjectSynchronizer {
 		this.wakeAll();
 		return this.projection(profile);
 	}
+	/**
+	 * @used-by {@link import('../UI/daemon.mjs')}
+	 */
 	start() {
 		this.timer = setInterval(() => this.wakeAll(), 2000);
 		this.wakeAll();
 	}
+	/**
+	 * @used-by {@link ProjectSynchronizer#ensureProject}
+	 * @used-by {@link ProjectSynchronizer#operation}
+	 * @used-by {@link ProjectSynchronizer#start}
+	 * @used-by {@link import('../UI/daemon.mjs')}
+	 * @used-by {@link import('./cleanup.mjs').cleanupProject}
+	 */
 	wakeAll() {
 		if (!this.stopping) {
 			for (const p of this.profiles) {
@@ -138,6 +179,12 @@ export class ProjectSynchronizer {
 			}
 		}
 	}
+	/**
+	 * @used-by {@link ProjectSynchronizer#ensureProject}
+	 * @used-by {@link ProjectSynchronizer#wakeAll}
+	 * @used-by {@link import('../UI/daemon.mjs')} (attach)
+	 * @used-by {@link import('../UI/daemon.mjs')} (install)
+	 */
 	wake(profileId) {
 		let r;
 		if (this.stopping) {
@@ -164,6 +211,12 @@ export class ProjectSynchronizer {
 		}
 		return r;
 	}
+	/**
+	 * @used-by {@link ProjectSynchronizer#attach}
+	 * @used-by {@link ProjectSynchronizer#run}
+	 * @used-by {@link ProjectSynchronizer#wake}
+	 * @used-by {@link import('./sync.test.mjs')}
+	 */
 	async report(profile, error, state = 'paused') {
 		const previous = this.health.get(profile) ?? {};
 		const message = String(error?.message ?? error);
@@ -180,6 +233,9 @@ export class ProjectSynchronizer {
 		}
 		this.health.set(profile, {...previous, state, error: message, retryAt: Date.now() + 30000});
 	}
+	/**
+	 * @used-by {@link ProjectSynchronizer#run}
+	 */
 	async collect(profile, client) {
 		const events = [];
 		for (const c of this.getClients().filter(c => c.profile.id === profile && c.sharedReady && !c.cdp.closed)) {
@@ -198,6 +254,10 @@ export class ProjectSynchronizer {
 		});
 		return r;
 	}
+	/**
+	 * @used-by {@link ProjectSynchronizer#wake}
+	 * @used-by {@link import('./sync.test.mjs')}
+	 */
 	async run(profile) {
 		if (!this.cleaning) {
 			const clients = this.getClients().filter(c => c.profile.id === profile && !c.cdp.closed && c.installed);
@@ -283,6 +343,10 @@ export class ProjectSynchronizer {
 			}
 		}
 	}
+	/**
+	 * @used-by {@link import('../UI/daemon.mjs')} (shutdown)
+	 * @used-by {@link import('./sync.test.mjs')}
+	 */
 	async stop() {
 		this.stopping = true;
 		clearInterval(this.timer);

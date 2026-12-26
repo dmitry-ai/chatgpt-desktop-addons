@@ -5,8 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+/**
+ * @uses {@link import('./renderer.js')} (installCodexFolders)
+ */
 const renderer = fs.readFileSync(new URL('./renderer.js', import.meta.url), 'utf8');
 const functions = renderer.slice(renderer.indexOf('function closeContextMenu('), renderer.indexOf('function syncTitle('));
+/**
+ * @used-by {@link import('./context-menu.test.mjs')}
+ */
 function fixture() {
 	const actions = [];
 	const registrations = [];

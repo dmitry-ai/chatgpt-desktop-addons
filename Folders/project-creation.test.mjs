@@ -5,8 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+/**
+ * @uses {@link import('./renderer.js')} (installCodexFolders)
+ */
 const renderer = fs.readFileSync(new URL('./renderer.js', import.meta.url), 'utf8');
 const functions = renderer.slice(renderer.indexOf('function stopCreation('), renderer.indexOf('function renameFolder('));
+/**
+ * @used-by {@link import('./project-creation.test.mjs')}
+ */
 function fixture() {
 	let listener;
 	let changed;

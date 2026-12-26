@@ -5,6 +5,11 @@ import net from 'node:net';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {pipeName} from './paths.mjs';
+/**
+ * @used-by {@link controlWithHelper}
+ * @used-by {@link import('../Shared-Projects/verify.mjs')}
+ * @used-by {@link import('./manage.mjs')}
+ */
 export function control(request) {
 	return new Promise((resolve, reject) => {
 		const socket = net.connect(pipeName);
@@ -31,6 +36,9 @@ export function control(request) {
 		socket.once('error', reject);
 	});
 }
+/**
+ * @used-by node
+ */
 export async function controlWithHelper(request) {
 	const absent = error => ['ENOENT', 'ECONNREFUSED'].includes(error.code);
 	let r;

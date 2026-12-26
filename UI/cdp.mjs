@@ -2,6 +2,9 @@
 // "Enforce non-interactive full-access sandbox (danger-full-access) and never approval policy across C1 and C2 via CDP":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/4
 export class CDP {
+	/**
+	 * @used-by {@link CDP#open}
+	 */
 	constructor(socket) {
 		this.socket = socket;
 		this.sequence = 0;
@@ -35,6 +38,12 @@ export class CDP {
 			}
 		});
 	}
+	/**
+	 * @used-by {@link import('../Shared-Projects/confirm-cancel.mjs')}
+	 * @used-by {@link import('../Shared-Projects/probe.mjs')}
+	 * @used-by {@link import('../Shared-Projects/verify.mjs')} (connection)
+	 * @used-by {@link import('./daemon.mjs')} (attach)
+	 */
 	static async open(url) {
 		const socket = new WebSocket(url);
 		await new Promise((resolve, reject) => {
@@ -53,11 +62,21 @@ export class CDP {
 		});
 		return new CDP(socket);
 	}
+	/**
+	 * @used-by {@link import('./daemon.mjs')} (attach)
+	 */
 	on(event, handler) {
 		const handlers = this.listeners.get(event) ?? new Set();
 		handlers.add(handler);
 		this.listeners.set(event, handlers);
 	}
+	/**
+	 * @used-by {@link CDP#evaluate}
+	 * @used-by {@link import('../Shared-Projects/probe.mjs')}
+	 * @used-by {@link import('../Shared-Projects/verify.mjs')} (connection)
+	 * @used-by {@link import('./daemon.mjs')} (attach)
+	 * @used-by {@link import('./daemon.mjs')} (install)
+	 */
 	call(method, params = {}, timeoutMs = 10000) {
 		return this.closed
 			? Promise.reject(Error('CDP disconnected'))
@@ -71,6 +90,15 @@ export class CDP {
 				this.socket.send(JSON.stringify({id, method, params}));
 			});
 	}
+	/**
+	 * @used-by {@link import('../Shared-Projects/confirm-cancel.mjs')}
+	 * @used-by {@link import('../Shared-Projects/probe.mjs')}
+	 * @used-by {@link import('../Shared-Projects/verify.mjs')}
+	 * @used-by {@link import('../Shared-Projects/verify.mjs')} (native)
+	 * @used-by {@link import('../Shared-Projects/verify.mjs')} (read)
+	 * @used-by {@link import('./daemon.mjs')} (attach)
+	 * @used-by {@link import('./daemon.mjs')} (install)
+	 */
 	async evaluate(expression, timeoutMs = 10000) {
 		const result = await this.call('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true}, timeoutMs);
 		if (result.exceptionDetails) {
@@ -78,6 +106,10 @@ export class CDP {
 		}
 		return result.result?.value;
 	}
+	/**
+	 * @used-by {@link import('../Shared-Projects/confirm-cancel.mjs')}
+	 * @used-by {@link import('../Shared-Projects/probe.mjs')}
+	 */
 	close() {
 		this.socket.close();
 	}

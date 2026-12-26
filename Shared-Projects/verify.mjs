@@ -12,6 +12,11 @@ import {control} from '../UI/manage.mjs';
 import {stateDirectory} from './catalog.mjs';
 const exercise = process.argv.includes('--exercise');
 const connections = new Map();
+/**
+ * @used-by {@link import('./verify.mjs')}
+ * @used-by {@link native}
+ * @used-by {@link read}
+ */
 async function connection(profile) {
 	let r = connections.get(profile);
 	if (!r) {
@@ -27,14 +32,24 @@ async function connection(profile) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link import('./verify.mjs')}
+ * @used-by {@link verifyMemberships}
+ */
 async function read(profile) {
 	return (await connection(profile)).evaluate('window.__codexSharedDesktop?.read()');
 }
+/**
+ * @used-by {@link import('./verify.mjs')}
+ */
 async function native(profile, method, args) {
 	assert.ok(['upsertLocal', 'renameLocal', 'removeLocal'].includes(method));
 	const expression = '(async()=>{const api=window.__codexSharedDesktop;if(!api)throw Error("Desktop adapter unavailable");const mod=await import(api.info.url);return mod[api.info.exportName]()[' + JSON.stringify(method) + '](...' + JSON.stringify(args) + ');})()';
 	return (await connection(profile)).evaluate(expression, 60000);
 }
+/**
+ * @used-by {@link import('./verify.mjs')}
+ */
 async function waitFor(check, message) {
 	const deadline = Date.now() + 45000;
 	let r = null;
@@ -58,6 +73,9 @@ async function waitFor(check, message) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link import('./verify.mjs')}
+ */
 async function verifyMemberships(catalog) {
 	const r = {};
 	for (const profile of profiles) {

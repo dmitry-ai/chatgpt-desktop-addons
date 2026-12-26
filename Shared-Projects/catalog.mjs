@@ -9,17 +9,78 @@ import {applyOperation, validate as validateFolders, emptyState} from '../Folder
 import {backupProfiles} from './backup.mjs';
 export const stateDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), 'state');
 export const catalogFile = path.join(stateDirectory, 'catalog.json');
+/**
+ * @used-by {@link CatalogStore#load}
+ * @used-by {@link CatalogStore#transact}
+ * @used-by {@link acknowledge}
+ * @used-by {@link markStarted}
+ * @used-by {@link observeProjects}
+ * @used-by {@link planOperation}
+ * @used-by {@link projectState}
+ * @used-by {@link resolveConflict}
+ */
 const clone = value => structuredClone(value);
+/**
+ * @used-by {@link CatalogStore#transact}
+ * @used-by {@link observeProjects}
+ * @used-by {@link pendingCount}
+ * @used-by {@link planOperation}
+ * @used-by {@link registrationReceipt}
+ */
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * @used-by {@link acknowledge}
+ * @used-by {@link import('./cleanup.mjs').cleanupProject}
+ * @used-by {@link import('./cleanup.mjs')}
+ * @used-by {@link import('./cleanup.test.mjs')}
+ * @used-by {@link import('./cleanup.test.mjs')} (fixture)
+ * @used-by {@link migrateSeeds}
+ * @used-by {@link observeProjects}
+ * @used-by {@link pendingCount}
+ * @used-by {@link planOperation}
+ * @used-by {@link registrationReceipt}
+ */
 export const fields = p => ({name: p.name, rootPaths: [...p.rootPaths]});
+/**
+ * @used-by {@link assignCreatedProject}
+ * @used-by {@link migrateSeeds}
+ * @used-by {@link observeProjects}
+ */
 const local = p => p && !p.cloudBacked && !p.chatGptBacking && !p.chatGptBackingCreation && !p.retiredChatGptBacking;
+/**
+ * @used-by {@link identity}
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./cleanup.mjs')}
+ * @used-by {@link import('./cleanup.mjs')} (workspaceKey)
+ * @used-by {@link planOperation}
+ */
 export function rootKey(root) {
 	return /^[a-z]:[\\/]|^[\\/]{2}[^\\/]/i.test(root)
 		? path.win32.normalize(root).replace(/[\\/]+$/, '').toLowerCase()
 		: path.posix.normalize(root).replace(/\/$/, '');
 }
+/**
+ * @used-by {@link ensureProject}
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./cleanup.mjs').cleanupProject}
+ * @used-by {@link import('./cleanup.mjs').validateRequest}
+ * @used-by {@link import('./cleanup.mjs')}
+ * @used-by {@link migrateSeeds}
+ * @used-by {@link observeProjects}
+ * @used-by {@link selectRegistrationSources}
+ */
 export const identity = p => JSON.stringify(p.rootPaths.map(rootKey));
+/**
+ * @used-by {@link assignCreatedProject}
+ * @used-by {@link projectState}
+ */
 const nativeKey = id => 'local:project:' + id;
+/**
+ * @used-by {@link ensureProject}
+ * @used-by {@link migrateSeeds}
+ * @used-by {@link observeProjects}
+ * @used-by {@link validateCatalog}
+ */
 function validProject(p) {
 	return p &&
 		'string' === typeof p.id &&
@@ -30,6 +91,10 @@ function validProject(p) {
 		p.rootPaths.length &&
 		p.rootPaths.every(r => 'string' === typeof r && r && (path.win32.isAbsolute(r) || path.posix.isAbsolute(r)));
 }
+/**
+ * @used-by {@link migrateSeeds}
+ * @used-by {@link observeProjects}
+ */
 function conflict(state, value) {
 	const key = JSON.stringify([value.kind, value.projectId, value.profile, value.field]);
 	const existing = state.conflicts.find(c => c.key === key);
@@ -40,6 +105,11 @@ function conflict(state, value) {
 		state.conflicts.push({id: randomUUID(), key, createdAt: new Date().toISOString(), ...value});
 	}
 }
+/**
+ * @used-by {@link ensureProject}
+ * @used-by {@link migrateSeeds}
+ * @used-by {@link observeProjects}
+ */
 function ensureBindings(state) {
 	for (const profile of Object.values(state.profiles)) {
 		for (const project of Object.values(state.projects)) {
@@ -49,6 +119,9 @@ function ensureBindings(state) {
 		}
 	}
 }
+/**
+ * @used-by {@link folderOperation}
+ */
 function logicalForNative(state, profile, key) {
 	let r = null;
 	if (key.startsWith('shared:') && state.projects[key.slice(7)]) {
@@ -66,6 +139,14 @@ function logicalForNative(state, profile, key) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link CatalogStore#load}
+ * @used-by {@link CatalogStore#transact}
+ * @used-by {@link CatalogStore#write}
+ * @used-by {@link import('./cleanup.test.mjs')}
+ * @used-by {@link import('./cleanup.test.mjs')} (fixture)
+ * @used-by {@link migrateSeeds}
+ */
 export function validateCatalog(state) {
 	if (
 		1 !== state?.schemaVersion ||
@@ -124,6 +205,14 @@ export function validateCatalog(state) {
 	}
 	return state;
 }
+/**
+ * @used-by {@link CatalogStore#load}
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./catalog.test.mjs')} (pair)
+ * @used-by {@link import('./cleanup.test.mjs')}
+ * @used-by {@link import('./cleanup.test.mjs')} (fixture)
+ * @used-by {@link import('./sync.test.mjs')}
+ */
 export function migrateSeeds(seeds) {
 	const state = {
 		schemaVersion: 1,
@@ -207,6 +296,13 @@ export function migrateSeeds(seeds) {
 	ensureBindings(state);
 	return validateCatalog(state);
 }
+/**
+ * @used-by {@link assignCreatedProject}
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./cleanup.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#collect}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export function observeProjects(state, profileId, snapshot, event = null) {
 	const profile = state.profiles[profileId];
 	if (!profile) {
@@ -320,6 +416,12 @@ export function observeProjects(state, profileId, snapshot, event = null) {
 	ensureBindings(state);
 	return state;
 }
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./cleanup.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#run}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export function planOperation(state, profileId, snapshot) {
 	const profile = state.profiles[profileId];
 	let r = null;
@@ -394,6 +496,12 @@ export function planOperation(state, profileId, snapshot) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#run}
+ * @used-by {@link import('./sync.mjs')}
+ * @used-by {@link observeProjects}
+ */
 export function acknowledge(state, operation, result) {
 	const op = state.operations.find(o => o.id === operation.id);
 	if (op) {
@@ -408,6 +516,11 @@ export function acknowledge(state, operation, result) {
 		state.operations = state.operations.filter(o => o.id !== op.id);
 	}
 }
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#run}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export function markStarted(state, id) {
 	const op = state.operations.find(o => o.id === id);
 	let r = null;
@@ -417,6 +530,11 @@ export function markStarted(state, id) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#run}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export function failOperation(state, id, error, {pause = false, registrationBlock = null} = {}) {
 	const op = state.operations.find(o => o.id === id);
 	if (op) {
@@ -429,6 +547,11 @@ export function failOperation(state, id, error, {pause = false, registrationBloc
 		}
 	}
 }
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#operation}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export function resumeSync(state) {
 	for (const p of Object.values(state.profiles)) {
 		delete p.pauseReason;
@@ -437,6 +560,12 @@ export function resumeSync(state) {
 		}
 	}
 }
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#status}
+ * @used-by {@link import('./sync.mjs')}
+ * @used-by {@link projectState}
+ */
 export function pendingCount(state, profileId) {
 	let r = 0;
 	for (const p of Object.values(state.projects)) {
@@ -447,6 +576,10 @@ export function pendingCount(state, profileId) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link folderOperation}
+ * @used-by {@link import('./catalog.test.mjs')}
+ */
 export function resolveConflict(state, id, choice) {
 	const c = state.conflicts.find(c => c.id === id);
 	if (!c || !['shared', 'local'].includes(choice)) {
@@ -482,6 +615,13 @@ export function resolveConflict(state, id, choice) {
 	state.conflicts = state.conflicts.filter(other => other.projectId !== c.projectId || other.field !== c.field);
 	state.operations = state.operations.filter(o => o.projectId !== c.projectId);
 }
+/**
+ * @used-by {@link assignCreatedProject}
+ * @used-by {@link ensureProject}
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#operation}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export function folderOperation(state, profileId, operation) {
 	if ('resolve-conflict' === operation.type) {
 		resolveConflict(state, operation.id, operation.choice);
@@ -507,6 +647,11 @@ export function folderOperation(state, profileId, operation) {
 		}
 	}
 }
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#operation}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export function assignCreatedProject(state, profileId, snapshot, projectId, folderId) {
 	if (!state.profiles[profileId] || !state.folders.some(f => f.id === folderId)) {
 		throw Error('Folder has already been deleted');
@@ -527,6 +672,13 @@ export function assignCreatedProject(state, profileId, snapshot, projectId, fold
 // 2026-10-17 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 // "Add C1 post-update UI recovery, DWM freeze resilience, and idempotent external project registration with auto-trust policy":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/9
+/**
+ * @used-by {@link ensureProject}
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#run}
+ * @used-by {@link import('./sync.mjs')}
+ * @used-by {@link import('./sync.test.mjs')}
+ */
 export function selectRegistrationSources(state, availableProfiles) {
 	const available = availableProfiles.filter(id => state.profiles[id]);
 	if (available.length) {
@@ -543,6 +695,12 @@ export function selectRegistrationSources(state, availableProfiles) {
 		}
 	}
 }
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#ensureProject}
+ * @used-by {@link import('./sync.mjs')}
+ * @used-by {@link import('./sync.test.mjs')}
+ */
 export function ensureProject(state, profileId, spec, {availableProfiles = []} = {}) {
 	if (!state.profiles[profileId]) {
 		throw Error('Unknown source profile');
@@ -593,6 +751,11 @@ export function ensureProject(state, profileId, spec, {availableProfiles = []} =
 	folderOperation(state, profileId, {type: 'assign', projectKey: 'shared:' + project.id, folderId: parentId});
 	return registrationReceipt(state, project.id, profileId);
 }
+/**
+ * @used-by {@link ensureProject}
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export function registrationReceipt(state, id, profileId) {
 	const project = state.projects[id];
 	if (!project || project.deleted || !state.profiles[profileId]) {
@@ -630,6 +793,12 @@ export function registrationReceipt(state, id, profileId) {
 		conflicts: state.conflicts.filter(c => c.projectId === id)
 	};
 }
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link import('./cleanup.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#projection}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export function projectState(state, profileId, status = {}) {
 	const profile = state.profiles[profileId];
 	const map = {};
@@ -661,6 +830,9 @@ export function projectState(state, profileId, status = {}) {
 		}
 	};
 }
+/**
+ * @used-by {@link CatalogStore#load}
+ */
 async function readSeeds(profiles) {
 	return Promise.all(profiles.map(async profile => {
 		const global = JSON.parse(await fs.readFile(path.join(profile.home, '.codex-global-state.json'), 'utf8'));
@@ -677,13 +849,25 @@ async function readSeeds(profiles) {
 		return {id: profile.id, projects: global['local-projects'] ?? {}, order: global['project-order'] ?? [], folders};
 	}));
 }
+/**
+ * @used-by {@link CatalogStore#load}
+ */
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export class CatalogStore {
+	/**
+	 * @used-by {@link import('../UI/daemon.mjs')}
+	 * @used-by {@link import('./catalog.test.mjs')}
+	 * @used-by {@link import('./sync.test.mjs')}
+	 */
 	constructor(file = catalogFile) {
 		this.file = file;
 		this.state = null;
 		this.queue = Promise.resolve();
 	}
+	/**
+	 * @used-by {@link import('../UI/daemon.mjs')}
+	 * @used-by {@link import('./catalog.test.mjs')}
+	 */
 	async load(profiles) {
 		try {
 			this.state = validateCatalog(JSON.parse(await fs.readFile(this.file, 'utf8')));
@@ -714,6 +898,10 @@ export class CatalogStore {
 		}
 		return clone(this.state);
 	}
+	/**
+	 * @used-by {@link CatalogStore#load}
+	 * @used-by {@link CatalogStore#transact}
+	 */
 	async write(state, backup = true) {
 		validateCatalog(state);
 		await fs.mkdir(path.dirname(this.file), {recursive: true});
@@ -729,6 +917,14 @@ export class CatalogStore {
 			await fs.rm(temp, {force: true});
 		}
 	}
+	/**
+	 * @used-by {@link import('./catalog.test.mjs')}
+	 * @used-by {@link import('./cleanup.mjs')} (restoreCleanup)
+	 * @used-by {@link import('./sync.mjs').ProjectSynchronizer#collect}
+	 * @used-by {@link import('./sync.mjs').ProjectSynchronizer#ensureProject}
+	 * @used-by {@link import('./sync.mjs').ProjectSynchronizer#operation}
+	 * @used-by {@link import('./sync.mjs').ProjectSynchronizer#run}
+	 */
 	transact(action) {
 		const r = this.queue.then(async () => {
 			const current = validateCatalog(JSON.parse(await fs.readFile(this.file, 'utf8')));

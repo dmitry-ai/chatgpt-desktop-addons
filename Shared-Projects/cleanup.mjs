@@ -9,6 +9,11 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {rootKey, fields, identity} from './catalog.mjs';
 import {resolveUpworkRuntime} from './trust.mjs';
+/**
+ * @used-by {@link checkConversations}
+ * @used-by {@link checkHistories}
+ * @used-by {@link initializationState}
+ */
 function workspaceKey(value) {
 	if ('string' !== typeof value || !value) {
 		throw Error('Unknown working directory');
@@ -24,11 +29,18 @@ function workspaceKey(value) {
 	}
 	return rootKey(value);
 }
+/**
+ * @used-by {@link checkConversations}
+ * @used-by {@link checkHistories}
+ */
 function hasConversations(message) {
 	const r = Error(message);
 	r.code = 'PROJECT_HAS_CONVERSATIONS';
 	return r;
 }
+/**
+ * @used-by {@link initializationState}
+ */
 async function readUnlinked(file) {
 	for (let current = path.resolve(file); ; current = path.dirname(current)) {
 		if ((await fs.lstat(current)).isSymbolicLink()) {
@@ -43,6 +55,10 @@ async function readUnlinked(file) {
 // 2026-10-31 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 // "Integrate with universal dmitry-ai/harness, format codebase per P.md/P.ES6.md/P.Bash.md, and link source files to GitHub Issues":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/16
+/**
+ * @used-by {@link cleanupProject}
+ * @used-by {@link import('./cleanup.test.mjs')}
+ */
 export async function initializationState(root, {primary, policyFile} = {}) {
 	let r = null;
 	try {
@@ -86,6 +102,10 @@ export async function initializationState(root, {primary, policyFile} = {}) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link cleanupProject}
+ * @used-by {@link import('./cleanup.test.mjs')}
+ */
 export async function checkAge(root, marker, now = Date.now()) {
 	let created;
 	if (!marker.created_at) {
@@ -101,6 +121,10 @@ export async function checkAge(root, marker, now = Date.now()) {
 		throw Error('Project is not older than 72 hours yet');
 	}
 }
+/**
+ * @used-by {@link cleanupProject}
+ * @used-by {@link import('./cleanup.test.mjs')}
+ */
 export function pruneProject(state, id) {
 	const byId = new Map(state.folders.map(f => [f.id, f]));
 	const affected = new Set();
@@ -140,6 +164,10 @@ export function pruneProject(state, id) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link checkHistories}
+ * @used-by {@link import('./cleanup.test.mjs')}
+ */
 export async function checkConversations(profiles, root, bindings) {
 	const {DatabaseSync} = await import('node:sqlite');
 	const key = workspaceKey(root);
@@ -178,6 +206,10 @@ export async function checkConversations(profiles, root, bindings) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link import('./cleanup.mjs')}
+ * @used-by {@link import('./cleanup.test.mjs')}
+ */
 export async function checkHistories(profiles, root, bindings, antigravity) {
 	const counts = await checkConversations(profiles, root, bindings);
 	if ('string' !== typeof antigravity?.database || !Array.isArray(antigravity.projectIds)) {
@@ -213,6 +245,10 @@ export async function checkHistories(profiles, root, bindings, antigravity) {
 	}
 	return {...counts, antigravity: count};
 }
+/**
+ * @used-by {@link cleanupProject}
+ * @used-by {@link restoreCleanup}
+ */
 export function validateRequest(state, profiles, spec) {
 	if (!spec || 'string' !== typeof spec.sharedId || !Array.isArray(spec.rootPaths) || 1 !== spec.rootPaths.length) {
 		throw Error('Invalid cleanup request');
@@ -236,6 +272,9 @@ export function validateRequest(state, profiles, spec) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link cleanupProject}
+ */
 async function restoreCleanup(sync, spec) {
 	const clients = sync.profiles.map(profile => sync.getClients().find(c => c.profile.id === profile.id && c.installed && c.sharedReady && !c.cdp.closed));
 	const offline = clients.some(c => !c);
@@ -271,6 +310,11 @@ async function restoreCleanup(sync, spec) {
 		? {complete: false, status: 'preserved-partial', message: 'Open both Codex profiles to recover interrupted cleanup'}
 		: {complete: true, status: 'preserved', restoration_requested: true};
 }
+/**
+ * @used-by {@link import('./cleanup.test.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#cleanupProject}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export async function cleanupProject(sync, spec, {check = checkHistories} = {}) {
 	if (sync.cleaning) {
 		throw Error('Cleanup is already in progress');

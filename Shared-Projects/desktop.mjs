@@ -2,6 +2,10 @@
 // "Synchronize workspace projects and folder catalog between C1 and C2 with trust-free replica restore (Shared-Projects)":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/7
 import {ensureTrustedRoots} from './trust.mjs';
+/**
+ * @used-by {@link connectScript}
+ * @used-by {@link import('./catalog.test.mjs')}
+ */
 export function findProjectServiceExport(source) {
 	const candidates = [];
 	const pattern = /function\s+([\w$]+)\(\)\{let\s+([\w$]+)=([\w$]+)\.projects;if\(\2==null\)throw Error\([^)]*\);return \2\}/g;
@@ -21,6 +25,10 @@ export function findProjectServiceExport(source) {
 	}
 	return unique[0];
 }
+/**
+ * @used-by {@link connectScript}
+ * @used-by {@link import('./catalog.test.mjs')}
+ */
 export function findProjectHostImport(source) {
 	const getter = /function\s+([\w$]+)\(\)\{let\s+([\w$]+)=([\w$]+)\.projects;if\(\2==null\)throw Error\([^)]*\);return \2\}/.exec(source);
 	if (!getter) {
@@ -44,6 +52,10 @@ export function findProjectHostImport(source) {
 // 2026-10-17 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 // "Add C1 post-update UI recovery, DWM freeze resilience, and idempotent external project registration with auto-trust policy":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/9
+/**
+ * @used-by {@link connectScript}
+ * @used-by {@link import('./trust.test.mjs')}
+ */
 export function findMessageBusImport(source) {
 	const names = [...new Set([...source.matchAll(/([\w$]+)\.subscribe\([`'"](?:shared-object-updated|mcp-notification)[`'"]/g)].map(m => m[1]))];
 	if (1 !== names.length || !source.includes(names[0] + '.dispatchMessage(')) {
@@ -63,6 +75,10 @@ export function findMessageBusImport(source) {
 	}
 	return matches[0];
 }
+/**
+ * @used-by {@link connectScript}
+ * @used-by {@link import('./trust.test.mjs')}
+ */
 export function configRequest(bus, method, params) {
 	if (!['config/read', 'config/batchWrite'].includes(method)) {
 		throw Error('Unsupported shared-project config method');
@@ -90,6 +106,10 @@ export function configRequest(bus, method, params) {
 		}
 	});
 }
+/**
+ * @used-by {@link connectScript}
+ * @used-by {@link import('./catalog.test.mjs')}
+ */
 export function operationLedger(tasks, execute, changed) {
 	const state = task => 'done' === task.state
 		? {state: 'done', result: task.result}
@@ -141,6 +161,9 @@ export function operationLedger(tasks, execute, changed) {
 		}
 	};
 }
+/**
+ * @used-by {@link connectScript}
+ */
 async function connectDesktop(findExport, findHost, makeLedger, findBus, requestConfig, ensureTrust) {
 	let r;
 	if (8 === window.__codexSharedDesktop?.version) {
@@ -404,4 +427,9 @@ async function connectDesktop(findExport, findHost, makeLedger, findBus, request
 	}
 	return r;
 }
+/**
+ * @used-by {@link import('./probe.mjs')}
+ * @used-by {@link import('./sync.mjs').ProjectSynchronizer#attach}
+ * @used-by {@link import('./sync.mjs')}
+ */
 export const connectScript = () => '(' + connectDesktop.toString() + ')(' + [findProjectServiceExport, findProjectHostImport, operationLedger, findMessageBusImport, configRequest, ensureTrustedRoots].map(fn => fn.toString()).join(',') + ')';

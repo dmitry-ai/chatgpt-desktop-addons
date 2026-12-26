@@ -27,15 +27,40 @@ import {
 	assignCreatedProject
 } from './catalog.mjs';
 import {findProjectServiceExport, findProjectHostImport, operationLedger} from './desktop.mjs';
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link pair}
+ */
 const project = (id, name = 'Project', rootPaths = ['C:\\work\\project']) => ({id, name, rootPaths});
+/**
+ * @used-by {@link pair}
+ */
 const folder = (id, name, parentId = null) => ({id, name, parentId});
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link pair}
+ * @used-by {@link seed}
+ */
 const folders = (list = [], map = {}, collapsed = []) => ({schemaVersion: 1, revision: 0, folders: list, projectFolderMap: map, collapsedFolderIds: collapsed});
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ * @used-by {@link pair}
+ */
 const seed = (id, projects, tree = folders()) => ({id, projects: Object.fromEntries(projects.map(p => [p.id, p])), order: projects.map(p => p.id), folders: tree});
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ */
 const pair = () => migrateSeeds([
 	seed('C1', [project('native-1')], folders([folder('folder-1', 'Work')], {}, ['folder-1'])),
 	seed('C2', [project('native-2')], folders([folder('folder-2', 'Work')]))
 ]);
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ */
 const snapshot = p => Object.fromEntries(p.map(p => [p.id, p]));
+/**
+ * @used-by {@link import('./catalog.test.mjs')}
+ */
 const shared = s => Object.keys(s.projects)[0];
 test('folder creation selects the exact native ID among equally named projects and opens ancestors only in its profile', () => {
 	const s = pair();

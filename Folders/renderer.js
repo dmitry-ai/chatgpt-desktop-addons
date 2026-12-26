@@ -1,6 +1,11 @@
 // 2026-10-15 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 // "Implement sidebar project folder hierarchy (Folders), context menus, compact panel styling (CSS), and background CDP injection daemon (UI)":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/6
+/**
+ * @used-by {@link import('../UI/daemon.mjs')} (install)
+ * @used-by {@link import('./context-menu.test.mjs')}
+ * @used-by {@link import('./project-creation.test.mjs')}
+ */
 function installCodexFolders(options) {
 	window.__codexUi?.dispose();
 	const {state: initial, css, profile} = options;

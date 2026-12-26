@@ -18,6 +18,9 @@ const ESC_DOLLAR = '\0HARNESS_DOLLAR_LBRACE\0';
 const ESC_PCT = '\0HARNESS_PERCENT\0';
 const VAR_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const TOKEN_RE = /\$\$\{|%%|\$\{([^}]*)\}|%([A-Za-z_][A-Za-z0-9_]*)%/g;
+/**
+ * @used-by {@link expandPathTemplate}
+ */
 function lookupEnv(name, env) {
 	const upper = name.toUpperCase();
 	const hit = Object.entries(env ?? {}).find(([k, v]) => k.toUpperCase() === upper && String(v ?? '').trim());
@@ -42,6 +45,9 @@ function lookupEnv(name, env) {
 	}
 	return null;
 }
+/**
+ * @used-by {@link expandPathTemplate}
+ */
 function normalizeExpandedPath(raw, preserveTrailingSlash = false) {
 	if (!raw) {
 		return raw;
@@ -59,6 +65,11 @@ function normalizeExpandedPath(raw, preserveTrailingSlash = false) {
 	}
 	return collapsed;
 }
+/**
+ * @used-by {@link TrustPolicy#prepare}
+ * @used-by {@link import('./trust.test.mjs')}
+ * @used-by {@link resolveUpworkRuntime}
+ */
 export function expandPathTemplate(raw, vars, {env = process.env, _seen = new Set()} = {}) {
 	if ('string' !== typeof raw || (!raw.includes('$') && !raw.includes('%'))) {
 		return 'string' === typeof raw ? (0 === _seen.size ? normalizeExpandedPath(raw, false) : raw) : raw;
@@ -112,6 +123,12 @@ export function expandPathTemplate(raw, vars, {env = process.env, _seen = new Se
 	const unescaped = expanded.replaceAll(ESC_DOLLAR, '${').replaceAll(ESC_PCT, '%');
 	return normalizeExpandedPath(unescaped, false);
 }
+/**
+ * @used-by {@link TrustPolicy#prepare}
+ * @used-by {@link import('./cleanup.mjs').initializationState}
+ * @used-by {@link import('./cleanup.mjs')}
+ * @used-by {@link import('./trust.test.mjs')}
+ */
 export async function resolveUpworkRuntime(policyFile, {env = process.env} = {}) {
 	const resolvedPolicy = path.resolve(policyFile ?? fileURLToPath(new URL('./trust-policy.json', import.meta.url)));
 	const baseDir = path.dirname(resolvedPolicy);
@@ -178,9 +195,19 @@ export async function resolveUpworkRuntime(policyFile, {env = process.env} = {})
 	return {runtimeFile, primary, relocatedPrimaries, vars};
 }
 export class TrustPolicy {
+	/**
+	 * @used-by {@link import('./sync.mjs')}
+	 * @used-by {@link import('./sync.test.mjs')}
+	 * @used-by {@link import('./trust.test.mjs')}
+	 */
 	constructor(file = fileURLToPath(new URL('./trust-policy.json', import.meta.url))) {
 		this.file = file;
 	}
+	/**
+	 * @used-by {@link TrustPolicy#operation}
+	 * @used-by {@link import('./sync.mjs').ProjectSynchronizer#ensureProject}
+	 * @used-by {@link import('./trust.test.mjs')}
+	 */
 	async prepare(spec) {
 		if (undefined !== spec?.trustPolicy) {
 			if ('upwork-daily' !== spec.trustPolicy) {
@@ -221,6 +248,9 @@ export class TrustPolicy {
 		}
 		return spec;
 	}
+	/**
+	 * @used-by {@link import('./sync.mjs').ProjectSynchronizer#run}
+	 */
 	async operation(project, operation, profile) {
 		let r = null;
 		if (project.trustPolicy && 'upsert' === operation.type) {
@@ -230,6 +260,11 @@ export class TrustPolicy {
 		return r;
 	}
 }
+/**
+ * @used-by {@link import('./desktop.mjs').connectScript}
+ * @used-by {@link import('./desktop.mjs')}
+ * @used-by {@link import('./trust.test.mjs')}
+ */
 export async function ensureTrustedRoots(request, policy) {
 	if (!policy || 'upwork-daily' !== policy.policy || !Array.isArray(policy.roots) || 1 !== policy.roots.length) {
 		throw Error('TRUST_POLICY: invalid trust operation');

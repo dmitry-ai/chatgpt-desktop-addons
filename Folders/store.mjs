@@ -4,6 +4,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
+/**
+ * @used-by {@link FolderStore#load}
+ * @used-by {@link import('../Shared-Projects/catalog.mjs').migrateSeeds}
+ * @used-by {@link import('../Shared-Projects/catalog.mjs')}
+ * @used-by {@link import('../Shared-Projects/catalog.mjs')} (readSeeds)
+ * @used-by {@link import('./store.test.mjs')}
+ * @used-by {@link import('./store.test.mjs')} (sample)
+ */
 export const emptyState = () => ({
 	schemaVersion: 1,
 	revision: 0,
@@ -11,7 +19,19 @@ export const emptyState = () => ({
 	projectFolderMap: {},
 	collapsedFolderIds: []
 });
+/**
+ * @used-by {@link validate}
+ */
 const sameName = name => name.normalize('NFKC').toLocaleLowerCase('en-US');
+/**
+ * @used-by {@link FolderStore#load}
+ * @used-by {@link FolderStore#operate}
+ * @used-by {@link applyOperation}
+ * @used-by {@link import('../Shared-Projects/catalog.mjs').migrateSeeds}
+ * @used-by {@link import('../Shared-Projects/catalog.mjs').validateCatalog}
+ * @used-by {@link import('../Shared-Projects/catalog.mjs')}
+ * @used-by {@link import('./store.test.mjs')}
+ */
 export function validate(state) {
 	if (
 		1 !== state?.schemaVersion ||
@@ -70,6 +90,13 @@ export function validate(state) {
 	}
 	return state;
 }
+/**
+ * @used-by {@link FolderStore#operate}
+ * @used-by {@link import('../Shared-Projects/catalog.mjs').folderOperation}
+ * @used-by {@link import('../Shared-Projects/catalog.mjs')}
+ * @used-by {@link import('./store.test.mjs')}
+ * @used-by {@link import('./store.test.mjs')} (sample)
+ */
 export function applyOperation(previous, operation) {
 	const state = structuredClone(validate(previous));
 	const folder = () => {
@@ -142,11 +169,18 @@ export function applyOperation(previous, operation) {
 	return validate(state);
 }
 export class FolderStore {
+	/**
+	 * @used-by {@link import('./store.test.mjs')}
+	 */
 	constructor(file) {
 		this.file = file;
 		this.state = null;
 		this.queue = Promise.resolve();
 	}
+	/**
+	 * @used-by {@link FolderStore#reload}
+	 * @used-by {@link import('./store.test.mjs')}
+	 */
 	async load() {
 		try {
 			this.state = validate(JSON.parse(await fs.readFile(this.file, 'utf8')));
@@ -160,6 +194,10 @@ export class FolderStore {
 		}
 		return structuredClone(this.state);
 	}
+	/**
+	 * @used-by {@link FolderStore#load}
+	 * @used-by {@link FolderStore#operate}
+	 */
 	async write(state, backup = true) {
 		await fs.mkdir(path.dirname(this.file), {recursive: true});
 		if (backup && this.state) {
@@ -174,6 +212,9 @@ export class FolderStore {
 			await fs.rm(temp, {force: true});
 		}
 	}
+	/**
+	 * @used-by {@link import('./store.test.mjs')}
+	 */
 	operate(operation) {
 		const r = this.queue.then(async () => {
 			const latest = validate(JSON.parse(await fs.readFile(this.file, 'utf8')));
@@ -186,6 +227,9 @@ export class FolderStore {
 		this.queue = r.catch(() => {});
 		return r;
 	}
+	/**
+	 * @used-by {@link import('./store.test.mjs')}
+	 */
 	reload() {
 		const r = this.queue.then(() => this.load());
 		this.queue = r.catch(() => {});

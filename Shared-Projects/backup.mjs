@@ -3,6 +3,10 @@
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/7
 import fs from 'node:fs/promises';
 import path from 'node:path';
+/**
+ * @used-by {@link import('./catalog.mjs').CatalogStore#load}
+ * @used-by {@link import('./catalog.mjs')}
+ */
 export async function backupProfiles(profiles, destination) {
 	await fs.mkdir(destination, {recursive: true});
 	const {DatabaseSync} = await import('node:sqlite');

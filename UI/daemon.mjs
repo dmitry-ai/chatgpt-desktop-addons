@@ -28,18 +28,34 @@ const catalog = new CatalogStore();
 // "Add C1 post-update UI recovery, DWM freeze resilience, and idempotent external project registration with auto-trust policy":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/9
 const recovery = createC1Recovery(profiles.find(p => 'C1' === p.id).home, log);
+/** @type {ProjectSynchronizer} */
 let shared = null;
 let renderer = '';
 let css = '';
 let stopping = false;
 let scanTimer = null;
 let startupError = null;
+/**
+ * @used-by {@link attach}
+ * @used-by {@link checkWindowHidden}
+ * @used-by {@link import('./daemon.mjs')}
+ * @used-by {@link install}
+ * @used-by {@link scan}
+ * @used-by {@link shutdown}
+ */
 async function log(message) {
 	await fs.appendFile(logFile, new Date().toISOString() + ' ' + message + '\n').catch(() => {});
 }
+/**
+ * @used-by {@link import('./daemon.mjs')}
+ */
 async function assets() {
 	[renderer, css] = await Promise.all([fs.readFile(rendererFile, 'utf8'), fs.readFile(cssFile, 'utf8')]);
 }
+/**
+ * @used-by {@link attach}
+ * @used-by {@link install}
+ */
 async function checkWindowHidden(profile, immediate = false) {
 	if (!stopping && recovery?.probeWindow) {
 		if (immediate) {
@@ -77,6 +93,12 @@ async function checkWindowHidden(profile, immediate = false) {
 		}
 	}
 }
+/**
+ * @used-by {@link attach}
+ * @used-by {@link broadcast}
+ * @used-by {@link import('./daemon.mjs')}
+ * @used-by {@link install}
+ */
 function state(profile) {
 	return shared
 		? shared.projection(profile)
@@ -94,6 +116,9 @@ function state(profile) {
 			}
 		};
 }
+/**
+ * @used-by {@link import('./daemon.mjs')}
+ */
 async function broadcast() {
 	await Promise.allSettled([...clients.values()].filter(c => c.installed && !c.cdp.closed).map(async client => {
 		const value = state(client.profile);
@@ -104,12 +129,21 @@ async function broadcast() {
 		}
 	}));
 }
+/**
+ * @used-by {@link attach}
+ * @used-by {@link import('./daemon.mjs')}
+ */
 async function operate(profile, operation) {
 	if (!shared) {
 		throw Error(startupError ?? 'Shared catalog is not ready yet');
 	}
 	return shared.operation(profile, operation);
 }
+/**
+ * @used-by {@link attach}
+ * @used-by {@link import('./daemon.mjs')}
+ * @uses {@link import('../Folders/renderer.js')} (installCodexFolders)
+ */
 async function install(client) {
 	if (!stopping && !client.installing && !client.cdp.closed) {
 		client.installing = true;
@@ -166,6 +200,9 @@ async function install(client) {
 		shared?.wake(client.profile.id);
 	}
 }
+/**
+ * @used-by {@link scan}
+ */
 async function attach(profile, target) {
 	const key = profile.id + ':' + target.id;
 	const existing = clients.get(key);
@@ -232,6 +269,9 @@ async function attach(profile, target) {
 		}
 	}
 }
+/**
+ * @used-by {@link scan}
+ */
 function mainTarget(target) {
 	let r = false;
 	if ('page' === target.type && target.url?.startsWith('app://-/index.html')) {
@@ -240,6 +280,9 @@ function mainTarget(target) {
 	}
 	return r;
 }
+/**
+ * @used-by {@link import('./daemon.mjs')}
+ */
 async function scan() {
 	if (!stopping) {
 		await Promise.allSettled(profiles.map(async profile => {
@@ -267,6 +310,9 @@ async function scan() {
 		}
 	}
 }
+/**
+ * @used-by {@link import('./daemon.mjs')}
+ */
 async function shutdown() {
 	if (!stopping) {
 		stopping = true;

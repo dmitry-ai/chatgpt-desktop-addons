@@ -7,12 +7,18 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {emptyState, applyOperation, FolderStore, validate} from './store.mjs';
+/**
+ * @used-by {@link import('./store.test.mjs')}
+ */
 async function cleanup(dir) {
 	const resolved = path.resolve(dir);
 	assert.equal(path.dirname(resolved), path.resolve(os.tmpdir()));
 	assert(path.basename(resolved).startsWith('codex-'));
 	await fs.rm(resolved, {recursive: true, force: true});
 }
+/**
+ * @used-by {@link import('./store.test.mjs')}
+ */
 function sample() {
 	let r = emptyState();
 	for (const [id, name, parentId] of [['a', 'Upwork', null], ['b', 'Proposals', 'a'], ['c', '2026', 'b']]) {

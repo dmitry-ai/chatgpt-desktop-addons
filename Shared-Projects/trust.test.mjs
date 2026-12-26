@@ -21,6 +21,9 @@ import {findMessageBusImport, configRequest} from './desktop.mjs';
 const root = 'C:\\work\\upwork\\code\\proposals\\daily\\2026\\10\\16\\1 - a.b';
 const configFile = 'C:\\Users\\test\\.codex\\config.toml';
 const policy = {policy: 'upwork-daily', roots: [root], configFile};
+/**
+ * @used-by {@link import('./trust.test.mjs')}
+ */
 function connection({projects = {}, userProjects = {}, status = 'ok', apply = true, file = configFile} = {}) {
 	const calls = [];
 	const config = {projects: structuredClone(projects)};

@@ -22,39 +22,8 @@ export class TurnLog {
 		this.error = null;
 	}
 	/**
-	 * @used-by {@link SessionActivity#files}
 	 * @used-by {@link SessionActivity#read}
-	 * @used-by {@link UpdateIntentLog#read}
-	 * @used-by {@link import('../Folders/context-menu.test.mjs')}
-	 * @used-by {@link import('../Folders/context-menu.test.mjs')} (fixture)
-	 * @used-by {@link import('../Folders/project-creation.test.mjs')} (fixture)
-	 * @used-by {@link import('../Folders/renderer.js')} (installCodexFolders)
-	 * @used-by {@link import('../Folders/store.mjs').applyOperation}
-	 * @used-by {@link import('../Folders/store.test.mjs')}
-	 * @used-by {@link import('../Shared-Projects/backup.mjs').backupProfiles}
-	 * @used-by {@link import('../Shared-Projects/catalog.mjs').ensureProject}
-	 * @used-by {@link import('../Shared-Projects/catalog.mjs').migrateSeeds}
-	 * @used-by {@link import('../Shared-Projects/catalog.mjs').observeProjects}
-	 * @used-by {@link import('../Shared-Projects/catalog.mjs').planOperation}
-	 * @used-by {@link import('../Shared-Projects/catalog.mjs').projectState}
-	 * @used-by {@link import('../Shared-Projects/catalog.mjs')} (conflict)
-	 * @used-by {@link import('../Shared-Projects/cleanup.mjs').cleanupProject}
-	 * @used-by {@link import('../Shared-Projects/cleanup.mjs').pruneProject}
-	 * @used-by {@link import('../Shared-Projects/cleanup.test.mjs')}
-	 * @used-by {@link import('../Shared-Projects/cleanup.test.mjs')} (fixture)
-	 * @used-by {@link import('../Shared-Projects/desktop.mjs').findMessageBusImport}
-	 * @used-by {@link import('../Shared-Projects/desktop.mjs').findProjectHostImport}
-	 * @used-by {@link import('../Shared-Projects/desktop.mjs').findProjectServiceExport}
-	 * @used-by {@link import('../Shared-Projects/desktop.mjs')} (connectDesktop)
-	 * @used-by {@link import('../Shared-Projects/sync.mjs').ProjectSynchronizer#collect}
-	 * @used-by {@link import('../Shared-Projects/sync.test.mjs')}
-	 * @used-by {@link import('../Shared-Projects/trust.mjs').resolveUpworkRuntime}
-	 * @used-by {@link import('../Shared-Projects/trust.test.mjs')} (connection)
-	 * @used-by {@link import('../Shared-Projects/verify.mjs')}
-	 * @used-by {@link import('./daemon.mjs')}
 	 * @used-by {@link import('./recovery.test.mjs')}
-	 * @used-by {@link import('./recovery.test.mjs')} (fixture)
-	 * @used-by {@link import('./recovery.test.mjs')} (updateFixture)
 	 */
 	push(chunk) {
 		this.offset += chunk.length;
@@ -182,6 +151,7 @@ export class C1Recovery {
 		this.nextProbe = 0;
 	}
 	/**
+	 * @used-by {@link import('./daemon.mjs')} (scan)
 	 * @used-by {@link import('./recovery.test.mjs')}
 	 */
 	async tick(now = Date.now()) {
@@ -318,6 +288,7 @@ export class UpdateRecovery {
 		this.handled = new Set();
 	}
 	/**
+	 * @used-by {@link import('./daemon.mjs')} (scan)
 	 * @used-by {@link import('./recovery.test.mjs')}
 	 */
 	async tick(now = Date.now(), uiReady = false) {
@@ -464,7 +435,6 @@ export class UpdateRecovery {
 // 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/31
 /**
  * @used-by {@link NativeRuntime#send}
- * @used-by {@link import('./recovery.mjs')}
  * @used-by {@link import('./recovery.test.mjs')}
  */
 export const resolvePwsh = (fileSystem = {existsSync}, env = process.env) => {
@@ -493,7 +463,6 @@ class NativeRuntime {
 	}
 	/**
 	 * @used-by {@link NativeRuntime#call}
-	 * @used-by {@link import('./cdp.mjs').CDP#call}
 	 */
 	send(request) {
 		if (!this.child) {
