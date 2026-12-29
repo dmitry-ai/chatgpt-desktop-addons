@@ -33,6 +33,7 @@ let shared = null;
 let renderer = '';
 let css = '';
 let stopping = false;
+let assetTimer = null;
 let scanTimer = null;
 let startupError = null;
 /**
@@ -213,9 +214,11 @@ async function attach(profile, target) {
 	}
 	else if (!connecting.has(key)) {
 		connecting.add(key);
+		let cdp = null;
+		let client = null;
 		try {
-			const cdp = await CDP.open(target.webSocketDebuggerUrl);
-			const client = {id: target.id, profile, cdp, installed: false};
+			cdp = await CDP.open(target.webSocketDebuggerUrl);
+			client = {id: target.id, profile, cdp, installed: false};
 			clients.set(key, client);
 			cdp.on('close', () => {
 				if (clients.get(key) === client) {
@@ -262,6 +265,13 @@ async function attach(profile, target) {
 			await install(client);
 		}
 		catch (error) {
+			// 2026-12-29
+			// "Enforce leak-free process lifecycle supervision in ChatGPT Desktop Addons":
+			// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/32
+			if (client && clients.get(key) === client) {
+				clients.delete(key);
+			}
+			cdp?.close();
 			await log('Attach ' + profile.id + ': ' + error.message);
 		}
 		finally {
@@ -316,6 +326,10 @@ async function scan() {
 async function shutdown() {
 	if (!stopping) {
 		stopping = true;
+		// 2026-12-29
+		// "Enforce leak-free process lifecycle supervision in ChatGPT Desktop Addons":
+		// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/32
+		clearTimeout(assetTimer);
 		clearTimeout(scanTimer);
 		for (const watcher of watchers) {
 			watcher.close();
@@ -323,8 +337,12 @@ async function shutdown() {
 		recovery?.stop();
 		await shared?.stop();
 		await Promise.allSettled([...clients.values()].map(async client => {
-			await client.cdp.evaluate('window.__codexSharedDesktop?.dispose();window.__codexUi?.dispose()');
-			client.cdp.close();
+			try {
+				await client.cdp.evaluate('window.__codexSharedDesktop?.dispose();window.__codexUi?.dispose()');
+			}
+			finally {
+				client.cdp.close();
+			}
 		}));
 		await log('UI helper stopped');
 		server.close();
@@ -422,11 +440,21 @@ const server = net.createServer(socket => {
 								result = {queued: true};
 								break;
 							case 'shared-reconnect':
-								for (const [key, c] of clients) {
+								// 2026-12-29
+								// "Enforce leak-free process lifecycle supervision in ChatGPT Desktop Addons":
+								// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/32
+								for (const [key, c] of [...clients.entries()]) {
 									if (!request.profile || c.profile.id === request.profile) {
-										await c.cdp.evaluate('window.__codexSharedDesktop?.dispose()');
-										c.cdp.close();
-										clients.delete(key);
+										try {
+											await c.cdp.evaluate('window.__codexSharedDesktop?.dispose()');
+										}
+										catch {}
+										finally {
+											c.cdp.close();
+											if (clients.get(key) === c) {
+												clients.delete(key);
+											}
+										}
 									}
 								}
 								result = {reconnecting: true};
@@ -469,7 +497,6 @@ server.listen(pipeName, async () => {
 		startupError = 'Failed to open shared catalog: ' + error.message;
 		await log(startupError);
 	}
-	let assetTimer;
 	for (const file of [rendererFile, cssFile]) {
 		watchers.push(watch(file, () => {
 			clearTimeout(assetTimer);

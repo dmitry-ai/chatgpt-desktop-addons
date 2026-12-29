@@ -631,6 +631,10 @@ public static class C1Runtime {
 		}
 		try {
 			if (0 != WaitForSingleObject(info.process, 30000)) {
+				// 2026-12-29
+				// "Enforce leak-free process lifecycle supervision in ChatGPT Desktop Addons":
+				// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/32
+				TerminateProcess(info.process, 1);
 				throw new TimeoutException("C1 desktop activation timed out.");
 			}
 			uint code;

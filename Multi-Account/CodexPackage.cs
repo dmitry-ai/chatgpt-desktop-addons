@@ -670,10 +670,18 @@ public sealed class CodexPackage {
 								RedirectStandardError = true
 							};
 							using (Process proc = Process.Start(psi)) {
-								string stderr = proc.StandardError.ReadToEnd();
+								// 2026-12-29
+								// "Enforce leak-free process lifecycle supervision in ChatGPT Desktop Addons":
+								// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/32
+								var stderrTask = proc.StandardError.ReadToEndAsync();
 								if (!proc.WaitForExit(60000)) {
 									try {
 										proc.Kill();
+										proc.WaitForExit(5000);
+									}
+									catch {}
+									try {
+										stderrTask.Wait(1000);
 									}
 									catch {}
 									if (null != log) {
@@ -681,8 +689,15 @@ public sealed class CodexPackage {
 									}
 									aborted = true;
 								}
-								else if (0 != proc.ExitCode && null != log && !string.IsNullOrEmpty(stderr)) {
-									log("Registration warning for " + package.FullName + ": " + stderr.Trim());
+								else {
+									string stderr = "";
+									try {
+										stderr = stderrTask.Wait(5000) ? stderrTask.Result : "";
+									}
+									catch {}
+									if (0 != proc.ExitCode && null != log && !string.IsNullOrEmpty(stderr)) {
+										log("Registration warning for " + package.FullName + ": " + stderr.Trim());
+									}
 								}
 							}
 							if (!aborted) {

@@ -451,7 +451,7 @@ export const resolvePwsh = (fileSystem = {existsSync}, env = process.env) => {
 	}
 	return r;
 };
-class NativeRuntime {
+export class NativeRuntime {
 	/**
 	 * @used-by {@link createC1Recovery}
 	 */
@@ -463,47 +463,85 @@ class NativeRuntime {
 	}
 	/**
 	 * @used-by {@link NativeRuntime#call}
+	 * @used-by {@link import('./recovery.test.mjs')}
 	 */
 	send(request) {
+		// 2026-12-29
+		// "Enforce leak-free process lifecycle supervision in ChatGPT Desktop Addons":
+		// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/32
+		if (this.closed) {
+			return Promise.reject(Error('C1 runtime closed'));
+		}
 		if (!this.child) {
 			const executable = resolvePwsh();
-			this.child = spawn(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', fileURLToPath(new URL('./c1-runtime.ps1', import.meta.url))], {windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']});
+			const child = spawn(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', fileURLToPath(new URL('./c1-runtime.ps1', import.meta.url))], {windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']});
+			this.child = child;
 			this.buffer = '';
 			this.stderr = '';
-			this.child.stdout.setEncoding('utf8');
-			this.child.stderr.setEncoding('utf8');
-			this.child.stdout.on('data', chunk => {
-				this.buffer += chunk;
-				const end = this.buffer.indexOf('\n');
-				if (0 <= end) {
-					const line = this.buffer.slice(0, end).replace(/^\uFEFF/, '');
-					this.buffer = this.buffer.slice(end + 1);
-					try {
-						const response = JSON.parse(line);
-						response.ok ? this.finish(null, response.result) : this.finish(Error(response.error));
-					}
-					catch (error) {
-						this.finish(error);
+			child.stdout.setEncoding('utf8');
+			child.stderr.setEncoding('utf8');
+			child.stdout.on('data', chunk => {
+				if (this.child === child) {
+					this.buffer += chunk;
+					const end = this.buffer.indexOf('\n');
+					if (0 <= end) {
+						const line = this.buffer.slice(0, end).replace(/^\uFEFF/, '');
+						this.buffer = this.buffer.slice(end + 1);
+						try {
+							const response = JSON.parse(line);
+							response.ok ? this.finish(null, response.result) : this.finish(Error(response.error));
+						}
+						catch (error) {
+							this.finish(error);
+						}
 					}
 				}
 			});
-			this.child.stderr.on('data', chunk => {
-				this.stderr = (this.stderr + chunk).slice(-4000);
+			child.stderr.on('data', chunk => {
+				if (this.child === child) {
+					this.stderr = (this.stderr + chunk).slice(-4000);
+				}
 			});
-			this.child.on('error', error => this.finish(error));
-			this.child.on('exit', () => {
-				this.child = null;
-				this.finish(Error(this.stderr.trim() || 'C1 runtime worker exited'));
+			child.on('error', error => {
+				if (this.child === child) {
+					this.finish(error);
+				}
 			});
-			this.child.stdin.on('error', error => this.finish(error));
+			child.on('exit', () => {
+				if (this.child === child) {
+					this.child = null;
+					this.finish(Error(this.stderr.trim() || 'C1 runtime worker exited'));
+				}
+			});
+			child.stdin.on('error', error => {
+				if (this.child === child) {
+					this.finish(error);
+				}
+			});
 		}
 		return new Promise((resolve, reject) => {
-			const timer = setTimeout(() => this.finish(Error('C1 runtime request timed out')), 45000);
+			const active = this.child;
+			const timer = setTimeout(() => {
+				if (this.child === active) {
+					this.child = null;
+					try {
+						active?.kill();
+					}
+					catch {}
+				}
+				this.finish(Error('C1 runtime request timed out'));
+			}, 45000);
 			this.pending = {resolve, reject, timer};
-			this.child.stdin.write(JSON.stringify(request) + '\n');
+			try {
+				active.stdin.write(JSON.stringify(request) + '\n');
+			}
+			catch (error) {
+				this.finish(error);
+			}
 		});
 	}
 	/**
+	 * @used-by {@link NativeRuntime#close}
 	 * @used-by {@link NativeRuntime#send}
 	 */
 	finish(error, result) {
@@ -516,9 +554,24 @@ class NativeRuntime {
 	}
 	/**
 	 * @used-by {@link createC1Recovery}
+	 * @used-by {@link import('./recovery.test.mjs')}
 	 */
 	close() {
-		this.child?.stdin.end();
+		// 2026-12-29
+		// "Enforce leak-free process lifecycle supervision in ChatGPT Desktop Addons":
+		// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/32
+		this.closed = true;
+		const child = this.child;
+		this.child = null;
+		this.finish(Error('C1 runtime closed'));
+		try {
+			child?.stdin.end();
+		}
+		catch {}
+		try {
+			child?.kill();
+		}
+		catch {}
 	}
 }
 /**

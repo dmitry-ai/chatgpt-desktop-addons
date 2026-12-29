@@ -109,6 +109,7 @@ export class CDP {
 	/**
 	 * @used-by {@link import('../Shared-Projects/confirm-cancel.mjs')}
 	 * @used-by {@link import('../Shared-Projects/probe.mjs')}
+	 * @used-by {@link import('./daemon.mjs')} (attach)
 	 */
 	close() {
 		this.socket.close();

@@ -10,7 +10,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {TurnLog, C1Recovery, UpdateRecovery, UpdateIntentLog, resolvePwsh} from './recovery.mjs';
+import {TurnLog, C1Recovery, NativeRuntime, UpdateRecovery, UpdateIntentLog, resolvePwsh} from './recovery.mjs';
 const since = Date.parse('2026-10-16T17:00:00Z');
 /**
  * @used-by {@link import('./recovery.test.mjs')}
@@ -409,4 +409,32 @@ test('resolvePwsh prefers Program Files PowerShell 7 and repo has zero legacy po
 		}
 	}
 	assert.deepEqual(hits, []);
+});
+// 2026-12-29
+// "Enforce leak-free process lifecycle supervision in ChatGPT Desktop Addons":
+// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/32
+test('t01: NativeRuntime.close rejects pending calls, clears timers, and kills the child worker', async () => {
+	const runtime = new NativeRuntime();
+	let killed = false;
+	let ended = false;
+	runtime.child = {
+		kill: () => {
+			killed = true;
+		},
+		stdin: {
+			end: () => {
+				ended = true;
+			},
+			write: () => {}
+		}
+	};
+	const pending = runtime.send({command: 'probe'});
+	assert.notEqual(runtime.pending, null);
+	runtime.close();
+	await assert.rejects(pending, /C1 runtime closed/);
+	assert.equal(runtime.pending, null);
+	assert.equal(runtime.child, null);
+	assert.equal(ended, true);
+	assert.equal(killed, true);
+	await assert.rejects(runtime.send({command: 'probe'}), /C1 runtime closed/);
 });
