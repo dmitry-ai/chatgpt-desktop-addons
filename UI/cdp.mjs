@@ -39,30 +39,6 @@ export class CDP {
 		});
 	}
 	/**
-	 * @used-by {@link import('../Shared-Projects/confirm-cancel.mjs')}
-	 * @used-by {@link import('../Shared-Projects/probe.mjs')}
-	 * @used-by {@link import('../Shared-Projects/verify.mjs')} (connection)
-	 * @used-by {@link import('./daemon.mjs')} (attach)
-	 */
-	static async open(url) {
-		const socket = new WebSocket(url);
-		await new Promise((resolve, reject) => {
-			const timer = setTimeout(() => {
-				socket.close();
-				reject(Error('CDP connect timeout'));
-			}, 5000);
-			socket.addEventListener('open', () => {
-				clearTimeout(timer);
-				resolve();
-			}, {once: true});
-			socket.addEventListener('error', () => {
-				clearTimeout(timer);
-				reject(Error('CDP connection failed'));
-			}, {once: true});
-		});
-		return new CDP(socket);
-	}
-	/**
 	 * @used-by {@link import('./daemon.mjs')} (attach)
 	 */
 	on(event, handler) {
@@ -113,5 +89,29 @@ export class CDP {
 	 */
 	close() {
 		this.socket.close();
+	}
+	/**
+	 * @used-by {@link import('../Shared-Projects/confirm-cancel.mjs')}
+	 * @used-by {@link import('../Shared-Projects/probe.mjs')}
+	 * @used-by {@link import('../Shared-Projects/verify.mjs')} (connection)
+	 * @used-by {@link import('./daemon.mjs')} (attach)
+	 */
+	static async open(url) {
+		const socket = new WebSocket(url);
+		await new Promise((resolve, reject) => {
+			const timer = setTimeout(() => {
+				socket.close();
+				reject(Error('CDP connect timeout'));
+			}, 5000);
+			socket.addEventListener('open', () => {
+				clearTimeout(timer);
+				resolve();
+			}, {once: true});
+			socket.addEventListener('error', () => {
+				clearTimeout(timer);
+				reject(Error('CDP connection failed'));
+			}, {once: true});
+		});
+		return new CDP(socket);
 	}
 }
