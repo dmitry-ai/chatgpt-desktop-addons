@@ -6,6 +6,10 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
+// 2026-12-30
+// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+import {writeFileAtomic} from '../Folders/atomic-io.mjs';
 import {CDP} from '../UI/cdp.mjs';
 import {profiles} from '../UI/paths.mjs';
 import {control} from '../UI/manage.mjs';
@@ -137,7 +141,10 @@ try {
 		const renamed = name + ' C2';
 		const root = path.join(stateDirectory, 'integration-workspace');
 		await fs.mkdir(root, {recursive: true});
-		await fs.writeFile(path.join(stateDirectory, 'verification-fixture.json'), JSON.stringify({c1Id: testId, folderId, root, name, createdAt: new Date().toISOString()}, null, 2) + '\n');
+		// 2026-12-30
+		// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+		// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+		await writeFileAtomic(path.join(stateDirectory, 'verification-fixture.json'), JSON.stringify({c1Id: testId, folderId, root, name, createdAt: new Date().toISOString()}, null, 2) + '\n');
 		for (const profile of profiles) {
 			await (await connection(profile.id)).evaluate('(' + function (root) {
 				window.__codexSharedTrustProbe?.observer.disconnect();
@@ -230,7 +237,10 @@ try {
 		}
 		report.newReplicasWithoutTrust = true;
 	}
-	await fs.writeFile(path.join(stateDirectory, exercise ? 'verification-live.json' : 'verification-current.json'), JSON.stringify(report, null, 2) + '\n');
+	// 2026-12-30
+	// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+	// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+	await writeFileAtomic(path.join(stateDirectory, exercise ? 'verification-live.json' : 'verification-current.json'), JSON.stringify(report, null, 2) + '\n');
 	console.log(JSON.stringify(report, null, 2));
 }
 finally {

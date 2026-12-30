@@ -1,9 +1,11 @@
 // 2026-10-15 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 // "Implement sidebar project folder hierarchy (Folders), context menus, compact panel styling (CSS), and background CDP injection daemon (UI)":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/6
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import {randomUUID} from 'node:crypto';
+// 2026-12-30
+// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+import {readJsonWithBackup, writeFileAtomic} from './atomic-io.mjs';
 /**
  * @used-by {@link FolderStore#load}
  * @used-by {@link import('../Shared-Projects/catalog.mjs').migrateSeeds}
@@ -170,6 +172,7 @@ export function applyOperation(previous, operation) {
 }
 export class FolderStore {
 	/**
+	 * @used-by {@link import('./atomic-io.test.mjs')}
 	 * @used-by {@link import('./store.test.mjs')}
 	 */
 	constructor(file) {
@@ -179,11 +182,15 @@ export class FolderStore {
 	}
 	/**
 	 * @used-by {@link FolderStore#reload}
+	 * @used-by {@link import('./atomic-io.test.mjs')}
 	 * @used-by {@link import('./store.test.mjs')}
 	 */
 	async load() {
 		try {
-			this.state = validate(JSON.parse(await fs.readFile(this.file, 'utf8')));
+			// 2026-12-30
+			// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+			// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+			this.state = await readJsonWithBackup(this.file, {heal: true, validator: validate});
 		}
 		catch (error) {
 			if ('ENOENT' !== error.code) {
@@ -197,27 +204,25 @@ export class FolderStore {
 	/**
 	 * @used-by {@link FolderStore#load}
 	 * @used-by {@link FolderStore#operate}
+	 * @used-by {@link import('./atomic-io.test.mjs')}
 	 */
 	async write(state, backup = true) {
-		await fs.mkdir(path.dirname(this.file), {recursive: true});
-		if (backup && this.state) {
-			await fs.writeFile(this.file + '.bak', JSON.stringify(this.state, null, 2) + '\n');
-		}
-		const temp = this.file + '.' + process.pid + '.tmp';
-		try {
-			await fs.writeFile(temp, JSON.stringify(state, null, 2) + '\n', {flag: 'w'});
-			await fs.rename(temp, this.file);
-		}
-		finally {
-			await fs.rm(temp, {force: true});
-		}
+		// 2026-12-30
+		// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+		// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+		const backupContent = backup && this.state ? JSON.stringify(this.state, null, 2) + '\n' : null;
+		await writeFileAtomic(this.file, JSON.stringify(state, null, 2) + '\n', {backup: Boolean(backupContent), backupContent});
 	}
 	/**
+	 * @used-by {@link import('./atomic-io.test.mjs')}
 	 * @used-by {@link import('./store.test.mjs')}
 	 */
 	operate(operation) {
 		const r = this.queue.then(async () => {
-			const latest = validate(JSON.parse(await fs.readFile(this.file, 'utf8')));
+			// 2026-12-30
+			// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+			// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+			const latest = await readJsonWithBackup(this.file, {validator: validate});
 			const next = applyOperation(latest, operation);
 			this.state = latest;
 			await this.write(next);

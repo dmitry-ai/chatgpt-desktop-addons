@@ -5,6 +5,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID, createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+// 2026-12-30
+// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+import {readJsonWithBackup, writeFileAtomic} from '../Folders/atomic-io.mjs';
 import {applyOperation, validate as validateFolders, emptyState} from '../Folders/store.mjs';
 import {backupProfiles} from './backup.mjs';
 export const stateDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), 'state');
@@ -207,6 +211,7 @@ export function validateCatalog(state) {
 }
 /**
  * @used-by {@link CatalogStore#load}
+ * @used-by {@link import('../Folders/atomic-io.test.mjs')}
  * @used-by {@link import('./catalog.test.mjs')}
  * @used-by {@link import('./catalog.test.mjs')} (pair)
  * @used-by {@link import('./cleanup.test.mjs')}
@@ -618,6 +623,7 @@ export function resolveConflict(state, id, choice) {
 /**
  * @used-by {@link assignCreatedProject}
  * @used-by {@link ensureProject}
+ * @used-by {@link import('../Folders/atomic-io.test.mjs')}
  * @used-by {@link import('./catalog.test.mjs')}
  * @used-by {@link import('./sync.mjs').ProjectSynchronizer#operation}
  * @used-by {@link import('./sync.mjs')}
@@ -855,6 +861,7 @@ async function readSeeds(profiles) {
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export class CatalogStore {
 	/**
+	 * @used-by {@link import('../Folders/atomic-io.test.mjs')}
 	 * @used-by {@link import('../UI/daemon.mjs')}
 	 * @used-by {@link import('./catalog.test.mjs')}
 	 * @used-by {@link import('./sync.test.mjs')}
@@ -865,12 +872,16 @@ export class CatalogStore {
 		this.queue = Promise.resolve();
 	}
 	/**
+	 * @used-by {@link import('../Folders/atomic-io.test.mjs')}
 	 * @used-by {@link import('../UI/daemon.mjs')}
 	 * @used-by {@link import('./catalog.test.mjs')}
 	 */
 	async load(profiles) {
 		try {
-			this.state = validateCatalog(JSON.parse(await fs.readFile(this.file, 'utf8')));
+			// 2026-12-30
+			// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+			// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+			this.state = await readJsonWithBackup(this.file, {heal: true, validator: validateCatalog});
 		}
 		catch (error) {
 			if ('ENOENT' !== error.code) {
@@ -887,7 +898,10 @@ export class CatalogStore {
 			state.migration.inputDigest = digest(seeds);
 			await this.write(state, false);
 			this.state = state;
-			await fs.writeFile(path.join(backup, 'migration-plan.json'), JSON.stringify({
+			// 2026-12-30
+			// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+			// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+			await writeFileAtomic(path.join(backup, 'migration-plan.json'), JSON.stringify({
 				projects: Object.values(state.projects).map(p => ({
 					name: p.name,
 					rootPaths: p.rootPaths,
@@ -901,23 +915,18 @@ export class CatalogStore {
 	/**
 	 * @used-by {@link CatalogStore#load}
 	 * @used-by {@link CatalogStore#transact}
+	 * @used-by {@link import('../Folders/atomic-io.test.mjs')}
 	 */
 	async write(state, backup = true) {
 		validateCatalog(state);
-		await fs.mkdir(path.dirname(this.file), {recursive: true});
-		if (backup && this.state) {
-			await fs.writeFile(this.file + '.bak', JSON.stringify(this.state, null, 2) + '\n');
-		}
-		const temp = this.file + '.' + process.pid + '.tmp';
-		try {
-			await fs.writeFile(temp, JSON.stringify(state, null, 2) + '\n');
-			await fs.rename(temp, this.file);
-		}
-		finally {
-			await fs.rm(temp, {force: true});
-		}
+		// 2026-12-30
+		// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+		// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+		const backupContent = backup && this.state ? JSON.stringify(this.state, null, 2) + '\n' : null;
+		await writeFileAtomic(this.file, JSON.stringify(state, null, 2) + '\n', {backup: Boolean(backupContent), backupContent});
 	}
 	/**
+	 * @used-by {@link import('../Folders/atomic-io.test.mjs')}
 	 * @used-by {@link import('./catalog.test.mjs')}
 	 * @used-by {@link import('./cleanup.mjs')} (restoreCleanup)
 	 * @used-by {@link import('./sync.mjs').ProjectSynchronizer#collect}
@@ -927,7 +936,10 @@ export class CatalogStore {
 	 */
 	transact(action) {
 		const r = this.queue.then(async () => {
-			const current = validateCatalog(JSON.parse(await fs.readFile(this.file, 'utf8')));
+			// 2026-12-30
+			// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+			// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+			const current = await readJsonWithBackup(this.file, {validator: validateCatalog});
 			const next = clone(current);
 			const result = await action(next);
 			if (equal(current, next)) {

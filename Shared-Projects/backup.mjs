@@ -3,6 +3,10 @@
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/7
 import fs from 'node:fs/promises';
 import path from 'node:path';
+// 2026-12-30
+// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+import {writeFileAtomic} from '../Folders/atomic-io.mjs';
 /**
  * @used-by {@link import('./catalog.mjs').CatalogStore#load}
  * @used-by {@link import('./catalog.mjs')}
@@ -19,7 +23,10 @@ export async function backupProfiles(profiles, destination) {
 			try {
 				const data = await fs.readFile(path.join(profile.home, name), 'utf8');
 				JSON.parse(data);
-				await fs.writeFile(path.join(folder, name), data, {flag: 'wx'});
+				// 2026-12-30
+				// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+				// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+				await writeFileAtomic(path.join(folder, name), data, {exclusive: true});
 				files.push(name);
 			}
 			catch (error) {
@@ -47,6 +54,9 @@ export async function backupProfiles(profiles, destination) {
 		}
 		r.profiles[profile.id] = {home: profile.home, files};
 	}
-	await fs.writeFile(path.join(destination, 'manifest.json'), JSON.stringify(r, null, 2) + '\n', {flag: 'wx'});
+	// 2026-12-30
+	// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+	// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+	await writeFileAtomic(path.join(destination, 'manifest.json'), JSON.stringify(r, null, 2) + '\n', {exclusive: true});
 	return r;
 }

@@ -1,9 +1,12 @@
 // 2026-10-15 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 // "Synchronize workspace projects and folder catalog between C1 and C2 with trust-free replica restore (Shared-Projects)":
 // https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/7
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
+// 2026-12-30
+// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+import {writeFileAtomic} from '../Folders/atomic-io.mjs';
 import {CDP} from '../UI/cdp.mjs';
 import {profiles} from '../UI/paths.mjs';
 import {stateDirectory} from './catalog.mjs';
@@ -46,7 +49,10 @@ try {
 		return r;
 	}.toString() + ')(' + JSON.stringify(command) + ',' + JSON.stringify(item) + ')');
 	if (result && 'forget' !== command) {
-		await fs.writeFile(path.join(stateDirectory, 'verification-cancel.json'), JSON.stringify(result, null, 2) + '\n');
+		// 2026-12-30
+		// "Enforce fsync atomic JSON writes and backup recovery in ChatGPT Desktop Addons":
+		// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/34
+		await writeFileAtomic(path.join(stateDirectory, 'verification-cancel.json'), JSON.stringify(result, null, 2) + '\n');
 	}
 	console.log(JSON.stringify(result, null, 2));
 }
