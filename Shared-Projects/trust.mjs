@@ -144,7 +144,7 @@ export async function resolveUpworkRuntime(policyFile, {env = process.env} = {})
 	else if (policy.upworkRuntime.includes('$') || policy.upworkRuntime.includes('%')) {
 		for (let cur = baseDir; ; cur = path.dirname(cur)) {
 			const harnessRoot = path.join(cur, 'harness');
-			for (const rel of ['\u2c0f/\u227b/\u2655/\u26ef/paths.json', 'Artifacts/\u227b/Deliverables/\u26ef/paths.json', 'code/paths.json']) {
+			for (const rel of ['Ⰿ/≻/♕/⛯/paths.json', 'Artifacts/≻/Deliverables/⛯/paths.json', 'code/paths.json']) {
 				const cand = path.join(harnessRoot, rel);
 				try {
 					if ((await fs.stat(cand)).isFile()) {
@@ -185,7 +185,7 @@ export async function resolveUpworkRuntime(policyFile, {env = process.env} = {})
 			try {
 				const oldExpanded = expandPathTemplate(oldTpl, vars, {env});
 				const newExpanded = expandPathTemplate(newTpl, vars, {env});
-				if (newExpanded === harnessRootNorm && (oldExpanded.endsWith('/code') || oldExpanded.endsWith('/\u26ef'))) {
+				if (newExpanded === harnessRootNorm && (oldExpanded.endsWith('/code') || oldExpanded.endsWith('/⛯'))) {
 					relocatedPrimaries.push(oldExpanded);
 				}
 			}

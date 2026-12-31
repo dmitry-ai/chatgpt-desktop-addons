@@ -358,7 +358,7 @@ test('different historical hexadecimal IDs never collapse into a matching numeri
 });
 test('initializationState accepts legacy V1 manifests relocated via Harness paths.json', async t => {
 	const f = await legacyFixture(t);
-	const v2Code = path.join(f.dir, 'harness', 'Artifacts', '\u227b', 'Deliverables', '\u26ef');
+	const v2Code = path.join(f.dir, 'harness', 'Artifacts', '≻', 'Deliverables', '⛯');
 	const v1Code = path.join(f.dir, 'harness', 'code');
 	await fs.mkdir(v2Code, {recursive: true});
 	await fs.writeFile(path.join(v2Code, 'runtime.json'), JSON.stringify({paths_registry: 'paths.json', workspace_root: f.dir.replaceAll('\\', '/'), daily_root: 'daily'}));
@@ -366,7 +366,7 @@ test('initializationState accepts legacy V1 manifests relocated via Harness path
 		version: 1,
 		variables: {
 			HARNESS_ROOT: path.join(f.dir, 'harness').replaceAll('\\', '/'),
-			HARNESS_CODE: '${HARNESS_ROOT}/Artifacts/\u227b/Deliverables/\u26ef',
+			HARNESS_CODE: '${HARNESS_ROOT}/Artifacts/≻/Deliverables/⛯',
 			HARNESS_RUNTIME_JSON: '${HARNESS_CODE}/runtime.json'
 		},
 		relocations: {

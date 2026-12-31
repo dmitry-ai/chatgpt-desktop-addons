@@ -186,8 +186,8 @@ test('resolveUpworkRuntime expands ${HARNESS_RUNTIME_JSON} for live trust-policy
 test('resolveUpworkRuntime discovers Ⰿ/≻/♕/⛯/paths.json and relocated ⛯ primaries', async context => {
 	const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'cda-v2-symbols-'));
 	context.after(() => fs.rm(tmp, {recursive: true, force: true}));
-	const harnessCode = path.join(tmp, 'AI', 'harness', '\u2c0f', '\u227b', '\u2655', '\u26ef');
-	const policyDir = path.join(tmp, 'AI', 'products', 'OpenAI', 'ChatGPT', 'Desktop', 'Addons', '\u2c0f', '\u227b', '\u2655', '\u26ef', 'Shared-Projects');
+	const harnessCode = path.join(tmp, 'AI', 'harness', 'Ⰿ', '≻', '♕', '⛯');
+	const policyDir = path.join(tmp, 'AI', 'products', 'OpenAI', 'ChatGPT', 'Desktop', 'Addons', 'Ⰿ', '≻', '♕', '⛯', 'Shared-Projects');
 	await fs.mkdir(harnessCode, {recursive: true});
 	await fs.mkdir(policyDir, {recursive: true});
 	const harnessRootPosix = path.join(tmp, 'AI', 'harness').replaceAll('\\', '/');
@@ -195,12 +195,12 @@ test('resolveUpworkRuntime discovers Ⰿ/≻/♕/⛯/paths.json and relocated �
 		version: 1,
 		variables: {
 			HARNESS_ROOT: harnessRootPosix,
-			HARNESS_CODE: '${HARNESS_ROOT}/\u2c0f/\u227b/\u2655/\u26ef',
+			HARNESS_CODE: '${HARNESS_ROOT}/Ⰿ/≻/♕/⛯',
 			HARNESS_RUNTIME_JSON: '${HARNESS_CODE}/runtime.json'
 		},
 		relocations: {
 			'${HARNESS_ROOT}/code': '${HARNESS_ROOT}',
-			'${HARNESS_ROOT}/Artifacts/\u227b/Deliverables/\u26ef': '${HARNESS_ROOT}'
+			'${HARNESS_ROOT}/Artifacts/≻/Deliverables/⛯': '${HARNESS_ROOT}'
 		}
 	}), 'utf8');
 	await fs.writeFile(path.join(harnessCode, 'runtime.json'), '{}', 'utf8');
@@ -209,5 +209,5 @@ test('resolveUpworkRuntime discovers Ⰿ/≻/♕/⛯/paths.json and relocated �
 	const resolved = await resolveUpworkRuntime(policyFile);
 	assert.equal(resolved.runtimeFile, path.join(harnessCode, 'runtime.json'));
 	assert.ok(resolved.relocatedPrimaries.includes(`${harnessRootPosix}/code`));
-	assert.ok(resolved.relocatedPrimaries.includes(`${harnessRootPosix}/Artifacts/\u227b/Deliverables/\u26ef`));
+	assert.ok(resolved.relocatedPrimaries.includes(`${harnessRootPosix}/Artifacts/≻/Deliverables/⛯`));
 });
