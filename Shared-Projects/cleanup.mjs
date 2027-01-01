@@ -127,35 +127,44 @@ export async function checkAge(root, marker, now = Date.now()) {
  */
 export function pruneProject(state, id) {
 	const byId = new Map(state.folders.map(f => [f.id, f]));
-	const affected = new Set();
+	// 2027-01-01 "Prune all empty UI folders bottom-up in Shared-Projects cleanup":
+	// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/37
+	const seen = new Set();
 	let folder = state.projectFolderMap[id];
 	while (folder) {
-		if (affected.has(folder) || !byId.has(folder)) {
+		if (seen.has(folder) || !byId.has(folder)) {
 			throw Error('Invalid Folders branch');
 		}
-		affected.add(folder);
+		seen.add(folder);
 		folder = byId.get(folder).parentId;
 	}
+	delete state.projects[id];
 	delete state.projectFolderMap[id];
+	for (const projectId of Object.keys(state.projectFolderMap)) {
+		if (!Object.hasOwn(state.projects, projectId)) {
+			delete state.projectFolderMap[projectId];
+		}
+	}
+	const used = new Set(Object.values(state.projectFolderMap));
 	const r = [];
 	while (true) {
-		const empty = [...affected].filter(id => byId.has(id) && !Object.values(state.projectFolderMap).includes(id) && ![...byId.values()].some(f => f.parentId === id));
+		const parents = new Set([...byId.values()].map(f => f.parentId).filter(Boolean));
+		const empty = [...byId.keys()].filter(folderId => !used.has(folderId) && !parents.has(folderId));
 		if (!empty.length) {
 			break;
 		}
-		for (const id of empty) {
-			byId.delete(id);
-			r.push(id);
+		for (const folderId of empty) {
+			byId.delete(folderId);
+			r.push(folderId);
 		}
 	}
 	state.folders = state.folders.filter(f => byId.has(f.id));
-	delete state.projects[id];
 	state.projectOrder = state.projectOrder.filter(x => x !== id);
 	state.conflicts = state.conflicts.filter(c => c.projectId !== id);
 	state.operations = state.operations.filter(o => o.projectId !== id);
 	for (const profile of Object.values(state.profiles)) {
 		delete profile.bindings[id];
-		profile.collapsedFolderIds = profile.collapsedFolderIds.filter(id => byId.has(id));
+		profile.collapsedFolderIds = profile.collapsedFolderIds.filter(folderId => byId.has(folderId));
 		for (const [alias, target] of Object.entries(profile.folderAliases ?? {})) {
 			if (!byId.has(target)) {
 				delete profile.folderAliases[alias];

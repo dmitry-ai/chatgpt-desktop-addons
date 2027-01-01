@@ -88,7 +88,7 @@ async function fixture(t) {
 		}
 	};
 }
-test('native removal in both profiles purges metadata and newly empty ancestors only', async t => {
+test('native removal in both profiles purges metadata and all empty folders bottom-up', async t => {
 	const f = await fixture(t);
 	const before = await fs.readFile(path.join(f.root, 'ꘖ', 'project.json'));
 	const result = await cleanupProject(f.sync, f.spec, {check: async () => ({C1: 0, C2: 0})});
@@ -97,11 +97,11 @@ test('native removal in both profiles purges metadata and newly empty ancestors 
 	assert.deepEqual(Object.keys(f.store.state.projects), []);
 	assert.deepEqual(f.store.state.projectOrder, []);
 	assert.deepEqual(f.store.state.projectFolderMap, {});
-	assert.deepEqual(new Set(result.removed_folders), new Set(['day', 'upwork']));
-	assert.deepEqual(f.store.state.folders.map(x => x.id), ['unrelated']);
+	assert.deepEqual(new Set(result.removed_folders), new Set(['day', 'upwork', 'unrelated']));
+	assert.deepEqual(f.store.state.folders.map(x => x.id), []);
 	for (const profile of Object.values(f.store.state.profiles)) {
 		assert.deepEqual(profile.bindings, {});
-		assert.deepEqual(profile.collapsedFolderIds, ['unrelated']);
+		assert.deepEqual(profile.collapsedFolderIds, []);
 	}
 	assert.deepEqual(await fs.readFile(path.join(f.root, 'ꘖ', 'project.json')), before);
 	const again = await cleanupProject(f.sync, f.spec, {
@@ -110,6 +110,22 @@ test('native removal in both profiles purges metadata and newly empty ancestors 
 		}
 	});
 	assert.equal(again.already_absent, true);
+});
+// 2027-01-01 "Prune all empty UI folders bottom-up in Shared-Projects cleanup":
+// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/37
+test('pruneProject strips dangling projectFolderMap keys and prunes unrelated empty trees bottom-up', async t => {
+	const f = await fixture(t);
+	const state = f.store.state;
+	state.projects.keep = {id: 'keep', name: 'Kept', rootPaths: [f.dir]};
+	state.projectOrder.push('keep');
+	state.folders.push({id: 'keep-f', name: 'KeepLive', parentId: null}, {id: 'stale-leaf', name: 'StaleLeaf', parentId: 'unrelated'});
+	state.projectFolderMap.keep = 'keep-f';
+	state.projectFolderMap.ghost = 'stale-leaf';
+	const removed = pruneProject(state, f.spec.sharedId);
+	assert.deepEqual(new Set(removed), new Set(['day', 'upwork', 'stale-leaf', 'unrelated']));
+	assert.deepEqual(state.folders.map(x => x.id), ['keep-f']);
+	assert.deepEqual(state.projectFolderMap, {keep: 'keep-f'});
+	validateCatalog(state);
 });
 test('offline profile is pending without catalogue mutation or delayed native deletion', async t => {
 	const f = await fixture(t);
@@ -222,7 +238,7 @@ test('shared sibling project and folder survive pruning', async t => {
 	for (const profile of Object.values(state.profiles)) {
 		profile.bindings.keep = {desktopId: 'kept', known: true, lastSeen: fields(state.projects.keep)};
 	}
-	assert.deepEqual(pruneProject(state, f.spec.sharedId), []);
+	assert.deepEqual(pruneProject(state, f.spec.sharedId), ['unrelated']);
 	assert.deepEqual(Object.keys(state.projects), ['keep']);
 	assert.ok(state.folders.some(x => 'day' === x.id));
 	validateCatalog(state);
