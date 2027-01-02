@@ -10,6 +10,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import vm from 'node:vm';
+import {writeFileAtomic} from '../Folders/atomic-io.mjs';
 import {migrateSeeds, validateCatalog, planOperation, fields, observeProjects, projectState} from './catalog.mjs';
 import {cleanupProject, pruneProject, checkConversations, checkHistories, checkAge, initializationState} from './cleanup.mjs';
 /**
@@ -397,4 +398,18 @@ test('initializationState accepts legacy V1 manifests relocated via Harness path
 	const state = await initializationState(f.root, {policyFile});
 	assert.equal(state.initialized, true);
 	assert.equal(state.job_id, '~123456');
+});
+// 2027-01-02 "Read V3 ꘖ/Ⰿ/♕/project.json before legacy ꘖ/project.json in Shared-Projects cleanup":
+// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/38
+test('initializationState prefers V3 ꘖ/Ⰿ/♕/project.json over legacy ꘖ/project.json', async t => {
+	const f = await fixture(t);
+	const v3Dir = path.join(f.root, 'ꘖ', 'Ⰿ', '♕');
+	await fs.mkdir(v3Dir, {recursive: true});
+	await writeFileAtomic(path.join(v3Dir, 'project.json'), JSON.stringify({initialized: true, job_id: '~654321'}));
+	const both = await initializationState(f.root);
+	assert.equal(both.job_id, '~654321');
+	await fs.unlink(path.join(f.root, 'ꘖ', 'project.json'));
+	const v3Only = await initializationState(f.root);
+	assert.equal(v3Only.initialized, true);
+	assert.equal(v3Only.job_id, '~654321');
 });

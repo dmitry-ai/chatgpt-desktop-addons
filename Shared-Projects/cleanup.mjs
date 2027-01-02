@@ -61,12 +61,17 @@ async function readUnlinked(file) {
  */
 export async function initializationState(root, {primary, policyFile} = {}) {
 	let r = null;
-	try {
-		r = JSON.parse(await readUnlinked(path.join(root, 'ꘖ', 'project.json')));
-	}
-	catch (error) {
-		if ('ENOENT' !== error.code) {
-			throw error;
+	// 2027-01-02 "Read V3 ꘖ/Ⰿ/♕/project.json before legacy ꘖ/project.json in Shared-Projects cleanup":
+	// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/38
+	for (const rel of [['ꘖ', 'Ⰿ', '♕', 'project.json'], ['ꘖ', 'project.json']]) {
+		try {
+			r = JSON.parse(await readUnlinked(path.join(root, ...rel)));
+			break;
+		}
+		catch (error) {
+			if ('ENOENT' !== error.code) {
+				throw error;
+			}
 		}
 	}
 	if (!r) {
