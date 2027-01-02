@@ -144,16 +144,15 @@ export async function resolveUpworkRuntime(policyFile, {env = process.env} = {})
 	else if (policy.upworkRuntime.includes('$') || policy.upworkRuntime.includes('%')) {
 		for (let cur = baseDir; ; cur = path.dirname(cur)) {
 			const harnessRoot = path.join(cur, 'harness');
-			for (const rel of ['Ⰿ/≻/♕/⛯/paths.json', 'Artifacts/≻/Deliverables/⛯/paths.json', 'code/paths.json']) {
-				const cand = path.join(harnessRoot, rel);
-				try {
-					if ((await fs.stat(cand)).isFile()) {
-						regFile = cand;
-						break;
-					}
+			// 2027-01-02 "Remove transitional V1/V2 path fallbacks in ChatGPT Desktop Addons":
+			// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/39
+			const cand = path.join(harnessRoot, 'Ⰿ/≻/♕/⛯/paths.json');
+			try {
+				if ((await fs.stat(cand)).isFile()) {
+					regFile = cand;
 				}
-				catch {}
 			}
+			catch {}
 			if (regFile || path.dirname(cur) === cur) {
 				break;
 			}

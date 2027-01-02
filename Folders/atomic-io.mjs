@@ -107,6 +107,7 @@ const writeTempSynced = async (fileSystem, tempFile, content) => {
  * @used-by {@link import('../Shared-Projects/catalog.mjs').CatalogStore#write}
  * @used-by {@link import('../Shared-Projects/catalog.mjs')}
  * @used-by {@link import('../Shared-Projects/cleanup.test.mjs')}
+ * @used-by {@link import('../Shared-Projects/cleanup.test.mjs')} (fixture)
  * @used-by {@link import('../Shared-Projects/confirm-cancel.mjs')}
  * @used-by {@link import('../Shared-Projects/verify.mjs')}
  * @used-by {@link import('./atomic-io.test.mjs')}

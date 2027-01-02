@@ -25,8 +25,10 @@ async function fixture(t) {
 		await fs.rm(dir, {recursive: true, force: true});
 	});
 	const root = path.join(dir, 'daily', 'one');
-	await fs.mkdir(path.join(root, 'ꘖ'), {recursive: true});
-	await fs.writeFile(path.join(root, 'ꘖ', 'project.json'), JSON.stringify({initialized: true, job_id: '~123456', created_at: new Date(Date.now() - 73 * 3600 * 1000).toISOString()}));
+	// 2027-01-02 "Remove transitional V1/V2 path fallbacks in ChatGPT Desktop Addons":
+	// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/39
+	await fs.mkdir(path.join(root, 'ꘖ', 'Ⰿ', '♕'), {recursive: true});
+	await writeFileAtomic(path.join(root, 'ꘖ', 'Ⰿ', '♕', 'project.json'), JSON.stringify({initialized: true, job_id: '~123456', created_at: new Date(Date.now() - 73 * 3600 * 1000).toISOString()}));
 	const profiles = ['C1', 'C2'].map(id => ({id, home: path.join(dir, id)}));
 	const native = Object.fromEntries(profiles.map(p => [p.id, {[p.id + '-native']: {id: p.id + '-native', name: 'Unused', rootPaths: [root]}}]));
 	const state = migrateSeeds(profiles.map(p => ({
@@ -91,7 +93,7 @@ async function fixture(t) {
 }
 test('native removal in both profiles purges metadata and all empty folders bottom-up', async t => {
 	const f = await fixture(t);
-	const before = await fs.readFile(path.join(f.root, 'ꘖ', 'project.json'));
+	const before = await fs.readFile(path.join(f.root, 'ꘖ', 'Ⰿ', '♕', 'project.json'));
 	const result = await cleanupProject(f.sync, f.spec, {check: async () => ({C1: 0, C2: 0})});
 	assert.equal(result.complete, true);
 	assert.deepEqual(f.removed, ['C1', 'C2']);
@@ -104,7 +106,7 @@ test('native removal in both profiles purges metadata and all empty folders bott
 		assert.deepEqual(profile.bindings, {});
 		assert.deepEqual(profile.collapsedFolderIds, []);
 	}
-	assert.deepEqual(await fs.readFile(path.join(f.root, 'ꘖ', 'project.json')), before);
+	assert.deepEqual(await fs.readFile(path.join(f.root, 'ꘖ', 'Ⰿ', '♕', 'project.json')), before);
 	const again = await cleanupProject(f.sync, f.spec, {
 		check: async () => {
 			throw Error('Should not run');
@@ -316,7 +318,7 @@ test('helper itself enforces strictly more than 72 hours and preserves recent le
 	await assert.rejects(checkAge(f.root, {created_at: new Date(now - 72 * 3600 * 1000).toISOString()}, now), /72 hours/);
 	await checkAge(f.root, {created_at: new Date(now - 72 * 3600 * 1000 - 1).toISOString()}, now);
 	await assert.rejects(checkAge(f.root, {request_date: '2020-01-01'}, now), /72 hours/);
-	await fs.writeFile(path.join(f.root, 'ꘖ', 'project.json'), JSON.stringify({initialized: true, job_id: '~123456', created_at: new Date(now).toISOString()}));
+	await writeFileAtomic(path.join(f.root, 'ꘖ', 'Ⰿ', '♕', 'project.json'), JSON.stringify({initialized: true, job_id: '~123456', created_at: new Date(now).toISOString()}));
 	await assert.rejects(cleanupProject(f.sync, f.spec, {check: async () => {}}), /72 hours/);
 	assert.deepEqual(f.removed, []);
 });
@@ -326,7 +328,7 @@ test('helper itself enforces strictly more than 72 hours and preserves recent le
 async function legacyFixture(t) {
 	const f = await fixture(t);
 	const primary = path.join(f.dir, 'shared', '.agents');
-	await fs.unlink(path.join(f.root, 'ꘖ', 'project.json'));
+	await fs.unlink(path.join(f.root, 'ꘖ', 'Ⰿ', '♕', 'project.json'));
 	const agents = path.join(f.root, '.agents');
 	await fs.mkdir(path.join(agents, 'rules'), {recursive: true});
 	await fs.mkdir(path.join(f.root, 'KB'));
@@ -349,7 +351,7 @@ test('legacy initialization is verified without creating a marker and still pass
 	const result = await cleanupProject(f.sync, f.spec, {check: async () => {}});
 	assert.equal(result.complete, true);
 	assert.deepEqual(f.removed, ['C1', 'C2']);
-	await assert.rejects(fs.stat(path.join(f.root, 'ꘖ', 'project.json')), {code: 'ENOENT'});
+	await assert.rejects(fs.stat(path.join(f.root, 'ꘖ', 'Ⰿ', '♕', 'project.json')), {code: 'ENOENT'});
 });
 test('legacy ownership mismatch or changed current-job evidence cannot dispatch deletion', async t => {
 	const f = await legacyFixture(t);
@@ -405,6 +407,7 @@ test('initializationState prefers V3 ꘖ/Ⰿ/♕/project.json over legacy ꘖ/pr
 	const f = await fixture(t);
 	const v3Dir = path.join(f.root, 'ꘖ', 'Ⰿ', '♕');
 	await fs.mkdir(v3Dir, {recursive: true});
+	await writeFileAtomic(path.join(f.root, 'ꘖ', 'project.json'), JSON.stringify({initialized: true, job_id: '~123456'}));
 	await writeFileAtomic(path.join(v3Dir, 'project.json'), JSON.stringify({initialized: true, job_id: '~654321'}));
 	const both = await initializationState(f.root);
 	assert.equal(both.job_id, '~654321');
@@ -412,4 +415,12 @@ test('initializationState prefers V3 ꘖ/Ⰿ/♕/project.json over legacy ꘖ/pr
 	const v3Only = await initializationState(f.root);
 	assert.equal(v3Only.initialized, true);
 	assert.equal(v3Only.job_id, '~654321');
+});
+// 2027-01-02 "Remove transitional V1/V2 path fallbacks in ChatGPT Desktop Addons":
+// https://github.com/dmitry-ai/chatgpt-desktop-addons/issues/39
+test('initializationState ignores legacy ꘖ/project.json without V3 marker', async t => {
+	const f = await fixture(t);
+	await fs.unlink(path.join(f.root, 'ꘖ', 'Ⰿ', '♕', 'project.json'));
+	await writeFileAtomic(path.join(f.root, 'ꘖ', 'project.json'), JSON.stringify({initialized: true, job_id: '~111111'}));
+	await assert.rejects(initializationState(f.root), /ENOENT/);
 });
